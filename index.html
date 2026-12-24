@@ -1,0 +1,3385 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+  /><meta name="apple-mobile-web-app-capable" content="yes" /><meta
+    name="apple-mobile-web-app-status-bar-style"
+    content="black-translucent"
+  /><meta name="mobile-web-app-capable" content="yes" /><title>
+    五条悟 vs 宿傩 · 涩谷夜战
+  </title>
+  <style>
+    * {
+      box-sizing: border-box;
+      touch-action: none;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    body {
+      margin: 0;
+      background: #060911;
+      color: #efe7d5;
+      display: grid;
+      place-items: center;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: sans-serif;
+    }
+    main {
+      position: relative;
+      width: min(100vw, 177.7778dvh);
+      aspect-ratio: 16/9;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      image-rendering: pixelated;
+    }
+    #ui {
+      image-rendering: auto;
+    }
+    aside {
+      display: none;
+      position: fixed;
+      bottom: max(6px, env(safe-area-inset-bottom));
+      justify-content: space-between;
+      left: max(6px, env(safe-area-inset-left));
+      right: max(6px, env(safe-area-inset-right));
+      pointer-events: none;
+    }
+    section {
+      display: grid;
+      grid-template-columns: repeat(3, min(13vw, 51px, 15dvh));
+      gap: 5px;
+    }
+    button {
+      aspect-ratio: 1;
+      border: 1px solid #b9eeff;
+      color: white;
+      background: #12243caa;
+      font: bold 17px sans-serif;
+      border-radius: 50%;
+      pointer-events: auto;
+      opacity: 0.65;
+    }
+    button.on {
+      background: #1386ab;
+      opacity: 1;
+    }
+    small {
+      display: none;
+    }
+    #fsBtn {
+      position: fixed;
+      z-index: 9;
+      top: max(8px, env(safe-area-inset-top));
+      left: max(8px, env(safe-area-inset-left));
+      width: auto;
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 999px;
+      aspect-ratio: auto;
+      opacity: 0.92;
+      font-size: 15px;
+    }
+    #fsTip {
+      display: none;
+      position: fixed;
+      z-index: 10;
+      left: 50%;
+      top: 18%;
+      transform: translateX(-50%);
+      width: min(86vw, 420px);
+      padding: 14px 16px;
+      border: 1px solid #b9eeff;
+      border-radius: 14px;
+      background: #0a1626ee;
+      color: #efe7d5;
+      font-size: 15px;
+      line-height: 1.6;
+      text-align: center;
+    }
+    #pauseTouch {
+      display: none;
+      position: fixed;
+      top: max(5px, env(safe-area-inset-top));
+      right: max(6px, env(safe-area-inset-right));
+      width: 46px;
+      height: 46px;
+    }
+    @media (pointer: coarse) {
+      body.play #pauseTouch {
+        display: block;
+      }
+      section:first-child {
+        pointer-events: auto;
+      }
+      body.play aside {
+        display: flex;
+      }
+      body.play button {
+        opacity: 0.52;
+      }
+      body.play button.on {
+        opacity: 0.95;
+      }
+    }
+    @media (pointer: coarse) and (orientation: portrait) {
+      main {
+        margin-bottom: 20vh;
+      }
+      small {
+        display: block;
+        position: absolute;
+        top: 6vh;
+      }
+    }
+  </style>
+  <main>
+    <canvas width="640" height="360" id="stage"></canvas
+    ><canvas width="1280" height="720" id="ui"></canvas>
+  </main>
+  <small>横屏体验更佳 · 点击右上角暂停可返回</small>
+  <aside></aside>
+  <button id="pauseTouch">Ⅱ</button>
+  <button id="fsBtn">⛶ 全屏</button>
+  <div id="fsTip"></div>
+  <script>
+    "use strict";
+    // Pose columns from ART.md section 3
+    // duration, hip x/y, trunk/head, near and far arm angles, near and far ankles
+    const poses = {
+      idle0: [12, 0, -53, 3, 0, 18, 62, -14, 38, 12, -5, -13, -5],
+      idle1: [10, 0, -52, 4, 1, 20, 65, -12, 41, 12, -5, -13, -5],
+      idle2: [12, 0, -51, 5, 2, 22, 68, -10, 44, 12, -5, -13, -5],
+      idle3: [10, 0, -52, 4, 1, 20, 65, -12, 41, 12, -5, -13, -5],
+      run0: [4, 0, -51, 16, 6, -48, 20, 52, 112, 22, -6, -20, -12],
+      run1: [4, 0, -48, 19, 7, -34, 34, 38, 100, 14, -5, -24, -20],
+      run2: [4, 0, -52, 17, 6, 4, 62, 2, 58, 0, -5, -10, -26],
+      run3: [4, 0, -55, 14, 5, 38, 98, -34, 30, -14, -7, 14, -24],
+      run4: [4, 0, -51, 16, 6, 52, 112, -48, 20, -20, -12, 22, -6],
+      run5: [4, 0, -48, 19, 7, 38, 100, -34, 34, -24, -20, 14, -5],
+      run6: [4, 0, -52, 17, 6, 2, 58, 4, 62, -10, -26, 0, -5],
+      run7: [4, 0, -55, 14, 5, -34, 30, 38, 98, 14, -24, -14, -7],
+      walkB0: [7, 0, -52, 0, 0, 28, 80, 5, 62, 14, -5, -14, -5],
+      walkB1: [7, 0, -53, -2, 1, 26, 76, 7, 65, 6, -9, -14, -5],
+      walkB2: [7, 0, -52, -1, 1, 24, 74, 9, 68, -2, -5, -12, -8],
+      walkB3: [7, 0, -52, 0, 0, 26, 78, 7, 65, 10, -5, -16, -5],
+      jumpSquat: [3, 0, -38, 22, -6, -42, -18, -50, -24, 12, -5, -12, -5],
+      jumpRise0: [5, 0, -56, 7, -8, 128, 158, -36, -8, 5, -8, -8, -11],
+      jumpRise1: [6, 0, -57, 4, -4, 82, 116, -24, 22, 13, -25, -9, -13],
+      jumpApex: [6, 0, -57, 8, 3, 55, 88, -42, 8, 14, -31, -8, -27],
+      jumpFall0: [6, 0, -57, 12, 9, 98, 70, -82, -48, 9, -19, -15, -24],
+      jumpFall1: [6, 0, -56, 9, 12, 112, 84, -98, -62, 10, -8, -10, -13],
+      land: [5, 0, -36, 25, -4, 38, 8, -42, -8, 15, -5, -15, -5],
+      crouch0: [3, -1, -42, 16, 0, 32, 88, -4, 72, 15, -5, -15, -5],
+      crouch1: [16, -3, -30, 24, -8, 38, 108, 12, 94, 17, -5, -17, -5],
+      crouch2: [16, -3, -29, 25, -8, 39, 110, 13, 95, 17, -5, -17, -5],
+      guard0: [2, -2, -49, -3, 8, 48, 132, 38, 118, 16, -5, -17, -5],
+      guard1: [12, -4, -47, -6, 13, 58, 158, 50, 148, 17, -5, -20, -5],
+      guardHit: [6, -8, -46, -13, 18, 52, 166, 45, 154, 15, -5, -22, -5],
+      dash0: [3, 2, -43, 34, -10, -54, -28, -62, -36, 22, -5, -18, -7],
+      dash1: [8, 4, -42, 42, -15, -72, -55, -80, -62, 27, -10, -28, -14],
+      hitHigh0: [3, -3, -50, -18, -28, -28, 12, -42, -10, 12, -5, -15, -5],
+      hitHigh1: [8, -6, -49, -12, -14, -12, 28, -30, 5, 10, -5, -19, -5],
+      hitLow0: [3, -6, -45, 38, 24, 68, 22, 52, 8, 10, -5, -17, -5],
+      hitLow1: [8, -5, -47, 24, 14, 50, 48, 34, 32, 11, -5, -17, -5],
+      launch0: [4, -3, -55, -42, -30, 72, 94, 48, 72, 20, -22, 12, -14],
+      launch1: [8, -4, -58, -72, -20, 118, 142, 82, 108, 31, -42, 27, -32],
+      launch2: [8, -4, -50, -98, -105, 154, 176, 128, 150, 35, -55, 34, -42],
+      wallHit: [7, -3, -49, -8, -20, -78, -104, -86, -112, 12, -9, -8, -7],
+      bounce: [5, 0, -14, -82, -68, -112, -82, -126, -98, 38, -28, 34, -19],
+      down: [24, 0, -8, -90, -88, -102, -88, -82, -94, 46, -5, 43, -5],
+      getup0: [7, -2, -16, -48, -20, -28, -8, -38, -14, 28, -5, 18, -5],
+      getup1: [7, -2, -28, 36, 4, 18, 4, 48, 82, 18, -5, -20, -5],
+      getup2: [6, 0, -43, 18, 2, 24, 58, -8, 42, 14, -5, -16, -5],
+      stun0: [9, 0, -48, 12, 24, 8, 2, -4, -8, 10, -5, -13, -5],
+      stun1: [9, 2, -47, 7, -16, 4, -3, -8, -12, 10, -5, -13, -5],
+      winR0: [10, 0, -52, 2, 0, 42, 118, -12, 18, 9, -5, -12, -5],
+      winR1: [12, 0, -54, -3, -5, 84, 168, -20, 8, 7, -5, -9, -5],
+      winR2: [30, 0, -54, -2, 8, 18, 42, -30, 58, 7, -5, -9, -5],
+      winH0: [10, 0, -47, 18, 12, 28, 52, 22, 86, 18, -5, -18, -5],
+      winH1: [8, 0, -51, -7, -9, 142, 172, -22, 26, 16, -5, -16, -5],
+      winH2: [30, 0, -50, 2, 4, 8, 14, 38, 142, 16, -5, -16, -5],
+      rL1A: [4, -2, -50, -5, 3, -32, 48, 26, 82, 13, -5, -15, -5],
+      rL1B: [3, 5, -49, 15, 3, 88, 90, -28, 18, 20, -5, -15, -5],
+      rL1D: [7, 1, -51, 6, 1, 48, 72, -15, 35, 14, -5, -14, -5],
+      rL2A: [4, 1, -49, -9, 5, 28, 76, -58, -18, 15, -5, -15, -5],
+      rL2B: [3, 7, -48, 18, 5, -38, 10, 102, 78, 21, -5, -14, -5],
+      rL2D: [8, 2, -50, 7, 2, 5, 48, 48, 65, 15, -5, -14, -5],
+      rL3A: [6, -1, -47, -14, 8, -48, -18, 46, 100, 9, -20, -9, -5],
+      rL3B: [4, 4, -50, -20, 10, -62, -28, -38, 12, 50, -54, -7, -5],
+      rL3D: [11, 2, -49, 8, 0, 24, 64, -12, 40, 18, -5, -13, -5],
+      rHA: [11, -7, -44, -23, 14, -112, -148, 36, 76, 13, -5, -23, -5],
+      rHB: [4, 12, -42, 36, -8, 92, 72, -64, -32, 32, -5, -12, -5],
+      rHC: [6, 13, -41, 43, -6, 38, 14, -76, -46, 32, -5, -11, -5],
+      rHD: [13, 4, -48, 14, 1, 24, 56, -22, 24, 20, -5, -14, -5],
+      rAirA: [5, 0, -57, -10, 9, -72, -104, 34, 82, 15, -34, -8, -26],
+      rAirB: [5, 0, -56, 28, 8, 76, 48, -68, -34, 18, -23, -17, -28],
+      rPullA: [12, -3, -49, -7, 5, 38, 94, 58, 122, 14, -5, -18, -5],
+      rPullB: [16, -5, -48, -10, 6, 96, 118, -26, 54, 14, -5, -20, -5],
+      rPushA: [9, -7, -46, -14, 10, 12, 126, 22, 118, 12, -5, -22, -5],
+      rPushB: [5, 10, -45, 25, -3, 88, 92, 82, 88, 28, -5, -12, -5],
+      rEclipseA: [26, -4, -45, -5, 2, 112, 42, 58, 122, 18, -5, -20, -5],
+      rEclipseB: [6, 6, -43, 19, 0, 94, 90, -72, -52, 27, -5, -17, -5],
+      rBlinkA: [4, 0, -46, 12, 12, 28, 138, -34, -68, 8, -5, -8, -5],
+      rWard: [16, -1, -52, -2, 0, 82, 112, -18, 12, 10, -5, -12, -5],
+      rHeal: [18, 0, -52, -4, -10, 22, -18, -22, 18, 8, -5, -8, -5],
+      rDomainA: [24, 0, -49, 8, 18, 34, 148, 28, 142, 11, -5, -12, -5],
+      rDomainB: [18, 0, -54, -8, -14, 132, 172, -132, -172, 8, -5, -8, -5],
+      hL1A: [5, -3, -48, -7, 8, -24, 34, 28, 112, 15, -5, -17, -5],
+      hL1B: [3, 6, -47, 20, 1, -46, 8, 88, 92, 22, -5, -15, -5],
+      hL1D: [8, 1, -49, 9, 1, 8, 48, 32, 75, 16, -5, -16, -5],
+      hL2A: [5, 1, -46, 24, -3, -52, -28, 35, 88, 18, -5, -17, -5],
+      hL2B: [4, 6, -49, -5, -8, 118, 152, -32, 14, 20, -5, -14, -5],
+      hL2D: [9, 2, -49, 7, 0, 42, 72, -8, 42, 17, -5, -15, -5],
+      hL3A: [7, -4, -45, -18, 14, -96, -128, 48, 92, 16, -5, -20, -5],
+      hL3B: [4, 9, -43, 32, -4, 78, 54, -52, -18, 28, -5, -14, -5],
+      hL3D: [13, 3, -47, 13, 0, 18, 42, -14, 30, 19, -5, -16, -5],
+      hHA: [15, -6, -43, -25, 17, -168, -188, 62, 112, 15, -5, -23, -5],
+      hHB: [4, 11, -35, 52, -18, 62, 34, -54, -22, 30, -5, -17, -5],
+      hHC: [9, 11, -33, 56, -18, 38, 18, -60, -30, 30, -5, -17, -5],
+      hHD: [16, 3, -46, 18, 0, 14, 38, -12, 34, 20, -5, -17, -5],
+      hAirA: [6, 0, -57, -14, 12, -142, -176, 44, 92, 14, -32, -10, -26],
+      hAirB: [5, 0, -55, 38, 2, 58, 26, -62, -28, 16, -24, -18, -29],
+      hShardA: [6, -4, -47, -10, 8, -8, 18, -62, -104, 15, -5, -19, -5],
+      hShardB: [4, 6, -46, 23, 0, -34, 10, 94, 82, 23, -5, -15, -5],
+      hCrackA: [8, -3, -44, 4, 8, -48, 58, 22, 84, 17, -5, -19, -5],
+      hCrackB: [18, 9, -44, 24, 0, 86, 88, -38, 4, 27, -5, -15, -5],
+      hSpearA: [28, -8, -43, -27, 19, -118, -172, 82, 94, 16, -5, -24, -5],
+      hSpearB: [5, 12, -41, 39, -7, 82, 62, -72, -42, 32, -5, -14, -5],
+      hMolten: [14, 0, -47, 10, 8, 34, 104, 42, 116, 17, -5, -18, -5],
+      hHeal: [18, 0, -47, 12, 16, 28, 126, 18, 108, 15, -5, -16, -5],
+      hDomainA: [26, 0, -39, 34, 2, 24, 8, 42, 98, 20, -5, -20, -5],
+      hDomainB: [18, 0, -47, -10, -12, 112, 148, -104, -142, 20, -5, -20, -5],
+      hSeverA: [42, -6, -42, -21, 16, -132, -158, 68, 52, 19, -5, -23, -5],
+      hSeverB: [5, 12, -40, 43, -10, 72, 88, -82, -58, 32, -5, -14, -5],
+      hSeverC: [24, 9, -41, 31, 2, 32, 18, -46, -10, 29, -5, -16, -5],
+    };
+
+    const $ = (s) => document.querySelector(s),
+      C = $("#stage").getContext("2d"),
+      U = $("#ui").getContext("2d"),
+      surface = (w = 640, h = 360) => {
+        let c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        let g = c.getContext("2d");
+        g.imageSmoothingEnabled = false;
+        return g;
+      },
+      { sin, cos, PI, round: R, abs, min, max, floor: F, hypot } = Math,
+      rad = PI / 180,
+      clamp = (x, a, b) => max(a, min(b, x)),
+      loop = (n, f) => {
+        for (let i = 0; i < n; i++) f(i);
+      },
+      end = ([x, y], l, a) => [x + l * sin(rad * a), y + l * cos(rad * a)];
+    C.imageSmoothingEnabled = false;
+    U.scale(2, 2);
+    const colors = [
+      "",
+      "0b0d20",
+      "faffff",
+      "ffe097",
+      "a55a33",
+      "ffb65f",
+      "70faff",
+      "d63347",
+      "341628",
+      "111528",
+      "fff2d9",
+      "f4bf99",
+      "c57967",
+      "864359",
+      "402335",
+      "ffffff",
+      "eef3fa",
+      "c3cede",
+      "8d9bb5",
+      "55627c",
+      "ffe9dc",
+      "f6b49b",
+      "e58a76",
+      "b85a55",
+      "6e3538",
+      "79839a",
+      "3d4457",
+      "262c3a",
+      "171c28",
+      "0f131d",
+      "646e82",
+      "39414f",
+      "252b38",
+      "181d28",
+      "10141d",
+      "fffaf0",
+      "efe3cd",
+      "c9b894",
+      "8a7c66",
+      "4d453c",
+      "e8ecf2",
+      "565e6d",
+      "2c313c",
+      "1c2029",
+      "12151c",
+      "ffe7c4",
+      "f2c49b",
+      "d99a72",
+      "a96a52",
+      "6b4038",
+    ].map((x) => parseInt(x, 16));
+    const atlas = new Map();
+    // Scan-convert each part into material and depth buffers, then crop to the ankle anchor.
+    function bake(b, d, name, k = 1) {
+      let key = [b, d, name, k].join();
+      if (atlas.has(key)) return atlas.get(key);
+      const idle = name.startsWith("idle");
+      const [time, x, y, t, n, a, e, u, v, j, m, l, o] =
+        poses[idle ? (b ? "hI" : "rI") + name.slice(-1) : name];
+      const phase = idle
+        ? +name.slice(-1)
+        : name.startsWith("run")
+          ? F(+name.slice(-1) / 2)
+          : clamp(x / 10, -1, 1);
+      let W = 192 * k,
+        H = 160 * k,
+        X = 96 * k,
+        Y = 144 * k,
+        idx = new Uint8Array(W * H),
+        part = new Uint8Array(W * H),
+        group = 1,
+        skin = b ? 45 : 10,
+        hair = b ? 20 : 15,
+        coat = b ? 35 : 25,
+        pants = b ? 25 : 30,
+        bones = [];
+      function local([cx, cy], angle = 0) {
+        let c = cos(angle * rad),
+          s = sin(angle * rad);
+        return (color, ...pts) => {
+          let xx = [],
+            yy = [],
+            lo = H,
+            hi = 0;
+          for (let i = 0; i < pts.length; i += 2) {
+            let p = pts[i],
+              q = pts[i + 1],
+              h = Y + k * (cy + p * s + q * c);
+            xx.push(X + d * k * (cx + p * c - q * s));
+            yy.push(h);
+            lo = min(lo, h);
+            hi = max(hi, h);
+          }
+          for (let r = max(0, Math.ceil(lo - 0.5)); r < min(H, hi - 0.5); r++) {
+            let cuts = [];
+            for (let i = 0, h = xx.length - 1; i < xx.length; h = i++)
+              if (yy[i] > r + 0.5 != yy[h] > r + 0.5)
+                cuts.push(
+                  Math.ceil(xx[i] + ((xx[h] - xx[i]) * (r + 0.5 - yy[i])) / (yy[h] - yy[i]) - 0.5),
+                );
+            cuts.sort((a, b) => a - b);
+            for (let i = 0; i < cuts.length; i += 2) {
+              let left = r * W + max(0, cuts[i]),
+                right = r * W + min(W, cuts[i + 1]);
+              idx.fill(color, left, right);
+              part.fill(group, left, right);
+            }
+          }
+        };
+      }
+      function limb(p, q, w, z, col, shade = 0) {
+        bones.push([p, q]);
+        let dx = q[0] - p[0],
+          dy = q[1] - p[1],
+          L = hypot(dx, dy),
+          A = Math.atan2(-dx, dy) / rad,
+          P = local(p, A),
+          f = dy * d + 0.7 * dx > 0 ? 1 : -1;
+        P(
+          col + 3,
+          -w,
+          0,
+          -w * 0.55,
+          -w * 0.65,
+          w * 0.55,
+          -w * 0.65,
+          w,
+          0,
+          z,
+          L,
+          z * 0.7,
+          L + 2,
+          -z * 0.7,
+          L + 2,
+          -z,
+          L,
+        );
+        for (let [h, i] of [
+          [0.75, 2],
+          [0.2, 1],
+          [-0.55, 0],
+        ])
+          P(
+            col + min(3, i + shade),
+            -f * w,
+            0,
+            -f * w * 0.52,
+            -w * 0.58,
+            f * w * h,
+            0,
+            f * z * h,
+            L,
+            -f * z,
+            L,
+          );
+        return P;
+      }
+      let hip = [x, y],
+        neck = end(hip, b ? 35 : 33, 180 - t),
+        head = end(neck, 4, 180 - n),
+        body = local(hip, t),
+        face = local(head, n),
+        wind = sin(phase * 1.6) * 3;
+      bones.push([hip, neck], [neck, head]);
+      if (false) {
+        face(
+          18,
+          -5,
+          -16,
+          -15,
+          -23,
+          -23,
+          -18,
+          -29,
+          -7,
+          -41,
+          -2,
+          -30,
+          -2,
+          -38,
+          2,
+          -24,
+          -1,
+          -16,
+          -12,
+          -7,
+          -10,
+        );
+        face(16, -7, -16, -15, -22, -23, -17, -28, -8, -34, -4, -26, -6, -19, -14, -23, -8, -14, -16);
+        face(15, -13, -21, -19, -19, -24, -14, -19, -17);
+        face(41, -8, -18, -12, -17, -10, -11, -6, -12);
+      }
+      body(coat + 2, -6, -7, -26, 2 + wind, -43, 1 + wind, -27, 9 + wind, -8, 5, 8, 19, 13, 13, 8, -5);
+      body(b ? 38 : coat + 1, -8, -4, -25, 5 + wind, -35, 4 + wind, -24, 7 + wind);
+      function leg(front) {
+        group++;
+        let p = [x + (front ? -3 : 3), y],
+          q = front ? [j, m] : [l, o],
+          dx = q[0] - p[0],
+          dy = q[1] - p[1],
+          L = hypot(dx, dy) || 1,
+          h = Math.sqrt(max(0, 26 ** 2 - L ** 2 / 4)),
+          knee = [p[0] + dx / 2 + (h * dy) / L, p[1] + dy / 2 - (h * dx) / L],
+          w = b ? 9 : 7;
+        let P = limb(p, knee, w, w - 1, pants, +!front);
+        P(pants + 2, -w, -1, -w - 1, 13, -4, 23, -5, 12, 1, 18, -4, 8);
+        P(pants + 3, -5, 19, 5, 24, 3, 21, 7, 20, 1, 20);
+        let Q = limb(knee, q, w - 1, 3, 25, +!front);
+        Q(pants + 1, -w + 1, -2, w - 1, 0, w, 5, 4, 11, -5, 13, -w, 6);
+        Q(pants + 3, -w, 2, 4, 7, -5, 6, 4, 10, -5, 12);
+        Q(41, -4, 12, 4, 10, 4, 12, -4, 14);
+        let B = local(q, j > 40 && front ? -64 : 0);
+        B(28, -4, -4, 3, -4, 6, 0, 11, 2, 11, 5, -5, 5);
+        B(26, -3, -3, 2, -3, 6, 1, 9, 2, -3, 2);
+        B(42, -4, 3, 11, 3, 11, 4, -4, 4);
+      }
+      function arm(front) {
+        group++;
+        let p = end(hip, b ? 29 : 28, 180 - t);
+        p[0] += (front ? -1 : 1) * (b ? 8 : 7);
+        let q = end(p, 19, front ? a : u),
+          r = end(q, 17, front ? e : v),
+          A = local(p),
+          B = local(r, -(front ? e : v));
+        limb(p, q, b ? 7 : 5, b ? 5 : 4, b ? skin : coat, +!front);
+        A(coat + 2, -8, -3, -4, -8, 4, -7, 8, 1, 6, 8, -2, 11, -9, 7);
+        A(coat + 1, -8, -4, -3, -8, 4, -6, 6, 0, -1, 6, -8, 5);
+        A(coat, -7, -4, -3, -7, 4, -5, -2, -5, -6, 0);
+        A(41, -9, 4, -1, 7, 7, 2, 7, 4, -1, 9, -9, 6);
+        A(43, -5, 7, 0, 9, 5, 6, 0, 11);
+        A(41, -3, -1, 0, -4, 3, -1, 0, 3);
+        A(coat + 3, -1, -1, 0, -3, 1, -1, 0, 1);
+        let P = limb(q, r, 5, 3, 25, +!front);
+        P(41, -5, 3, 5, 1, 5, 3, -5, 5);
+        P(b ? 36 : coat + 1, -4, 6, 4, 4, 3, 10, -4, 13);
+        P(41, -4, 13, 4, 11, 4, 14, -4, 15);
+        B(skin + 2, -3, 0, 2, 0, 4, 4, 2, 8, -2, 7, -4, 4);
+        B(skin + 1, -3, 1, 1, 1, 3, 5, 0, 6, -3, 4);
+        B(skin, -3, 1, 0, 1, -2, 4);
+        B(skin + 3, -3, 4, 2, 6, -2, 6);
+        if (b && idle) B(40, -3, 4, -2, 9, 0, 6, 1, 10, 3, 5);
+      }
+      leg(false);
+      leg(true);
+      arm(false);
+      group++;
+      let w = b ? 15 : 12;
+      body(coat + 2, -9, 4, -w, -29, -6, -36, 6, -35, w, -29, w - 2, -19, 8, -8, 11, 4);
+      body(coat + 1, -8, -32, 4, -35, w, -29, w - 3, -20, 3, -10, -7, -15);
+      body(coat, -6, -31, 7, -34, w, -28, 7, -29, 3, -23);
+      body(coat + 3, -10, -23, -4, -15, 7, -17, -5, -12, 6, -10, -10, -8);
+      body(skin + 2, -5, -36, -3, -41, 5, -40, 10, -29, 6, -15);
+      body(skin + 1, -2, -35, 5, -37, 9, -29, 5, -21);
+      body(41, -7, -35, 5, -17, 11, -31, 13, -28, 4, -12, -10, -32);
+      body(b ? 38 : coat + 2, -10, -33, 4, -16, -6, -20);
+      body(28, -10, -9, 10, -11, 10, -3, -10, -1);
+      body(42, -10, -9, 10, -11, 10, -9, -10, -7);
+      body(41, 1, -7, 5, -11, 9, -7, 5, -3);
+      body(coat + 3, 3, -7, 5, -9, 7, -7, 5, -5);
+      if (b) {
+        body(42, -7, -34, 3, -18, 6, -17, -3, -33);
+        body(42, 11, -31, 4, -17, 7, -16, 13, -29);
+        body(38, -7, -34, -3, -33, 6, -17, 3, -18);
+      }
+      if (!b) {
+        body(coat + 1, -13, -36, -9, -42, 7, -38, 12, -34, 9, -29, 1, -27, -10, -30);
+        body(coat, -13, -37, 0, -35, 10, -34, 1, -32);
+        body(coat + 2, -10, -34, 4, -30, 10, -32, 2, -28);
+      }
+      arm(true);
+      group++;
+      // Sculpted face and swept locks
+      let P = face;
+      P(skin + 2, -7, -5, -7, -15, 1, -20, 8, -16, 9, -10, 8, -8, 10, -6, 8, -5, 8, -2, 5, 1, 1, 0);
+      P(skin + 1, -2, -13, 8, -15, 8, -8, 9, -6, 7, -5, 8, -2, 5, 0, 1, -2, -2, -6);
+      P(skin, 1, -7, 6, -7, 2, -5);
+      P(skin + 3, 6, -9, 7, -6, 9, -6, 7, -5);
+      P(9, -1, -11, 6, -9, 6, -8, 1, -9);
+      P(2, 0, -9, 6, -8, 3, -6);
+      P(b ? 7 : 17, 3, -8.7, 5, -8.5, 5, -7, 3, -7);
+      P(9, 4, -8.6, 5, -8, 4, -7);
+      if (k > 1) {
+        P(2, 3, -8.5, 3.9, -8.35, 3.7, -7.6, 3, -7.7);
+        P(skin + 3, 0, -12, 5, -10, 3, -10);
+        P(skin + 2, 3, -2, 6, -2, 5, -1.4);
+      }
+      P(14, 2, -3.7, 7, -3.5, 6, -2.6, 4, -2.6);
+      P(2, 3, -3.2, 7, -3.2, 5, -2.6);
+      P(b ? 48 : skin + 2, -2, -8, 2, -6, -2, -3, 0, -6);
+      P(
+        hair + 3,
+        -6,
+        -2,
+        -11,
+        -7,
+        -9,
+        -8,
+        -14,
+        -12,
+        -10,
+        -13,
+        -13,
+        -18,
+        -8,
+        -17,
+        -10,
+        -23,
+        -4,
+        -21,
+        1,
+        -24,
+        6,
+        -20,
+        10,
+        -20,
+        9,
+        -16,
+        12,
+        -12,
+        6,
+        -14,
+        2,
+        -10,
+        1,
+        -14,
+        -3,
+        -7,
+      );
+      for (let [i, h, g, f] of b
+        ? [
+            [-8, -11, -18, -13],
+            [-6, -14, -17, -18],
+            [-2, -16, -11, -22],
+            [3, -17, -2, -23],
+            [6, -15, 5, -21],
+            [8, -14, 12, -17],
+          ]
+        : [
+            [-8, -9, -12, -16],
+            [-6, -13, -11, -21],
+            [-3, -16, -7, -24],
+            [1, -16, 0, -23],
+            [5, -16, 6, -21],
+            [8, -15, 12, -18],
+          ]) {
+        P(hair + 2, i - 4, h - 1, g, f, i + 3, h - 3, i + 2, h + 5);
+        P(hair + 1, i - 3, h - 2, g, f, i + 2, h - 3, i + 1, h + 1);
+        P(hair, g, f, i - 2, h - 3, i + 0.65, h - 4);
+        P(hair + 3, i - 3, h - 1, i - 1, h + 3, i - 2, h - 4);
+      }
+      P(hair + 1, -8, -16, 2, -18, -2, -8, -2, -12, -6, -4);
+      P(hair, -6, -15, 1, -18, -4, -14);
+      P(hair + 2, 2, -18, 8, -17, 10, -10, 6, -14, 3, -12);
+      P(skin + 1, -7, -8, -4, -8, -3, -4, -5, -4);
+      P(41, -6, -6, -4, -6, -4, 0, -5, 2);
+      P(skin + 3, -6, -2, -4, -2, -5, 2);
+      if (b) {
+        P(23, -5, -14, 0, -16, -4, -20, -7, -24, -8, -19);
+        P(21, -5, -15, -6, -23, -4, -19, -1, -16);
+      } else {
+        P(hair + 2, -6, -13, -1, -16, 4, -15, -1, -13);
+      }
+      if (!b) {
+        if (name.includes("Domain")) {
+          // Blindfold off: glowing Six Eyes
+          P(6, -1, -11, 7, -10, 7, -6, 0, -6);
+          P(2, 1, -10, 6, -9.4, 5, -7, 1.4, -7.2);
+          P(9, -1, -12, 7, -11.4, 7, -10.6, -1, -11);
+        } else {
+          // Black blindfold wrapped over the eyes
+          P(9, -9, -12.6, 10, -11.6, 10, -6.6, -9, -7.4);
+          P(28, -9, -12.6, 10, -11.6, 10, -10.4, -9, -11.2);
+          P(27, -9, -8.2, 10, -7.4, 10, -6.6, -9, -7.4);
+          P(9, -11, -11, -8.6, -12.4, -8.6, -7.2, -11, -6);
+        }
+      } else {
+        // Sukuna black face markings: forehead, nose bridge, cheeks, jaw
+        P(9, -5, -14.6, 8, -14.2, 8, -13.2, -5, -13.6);
+        P(9, 1.6, -14.4, 2.7, -14.4, 2.4, -9, 1.5, -9);
+        P(9, -3, -7.5, 3.5, -5.2, 3.2, -4.2, -3.2, -6.4);
+        P(9, -4.5, -5, 1.5, -2.6, 1.2, -1.7, -4.7, -4);
+        P(9, 4.8, -6.4, 8.6, -7.6, 8.8, -6.6, 5, -5.4);
+        P(9, -1, -1.2, 6, -1.4, 6, -0.4, -1, -0.2);
+      }
+      let g = surface(W, H),
+        im = g.createImageData(W, H),
+        data = new Uint32Array(im.data.buffer),
+        left = W,
+        right = 0,
+        top = H,
+        bt = 0;
+      for (let i = 0; i < idx.length; i++) {
+        let c = idx[i],
+          p = part[i];
+        if (!c) {
+          if (idx[i - 1] || idx[i - W]) c = 1;
+          else if (idx[i + 1] || idx[i + W]) c = 19;
+          else continue;
+        } else if (!idx[i + 1] && c >= 10) c = b ? 5 : 6;
+        else if (c >= 10 && (part[i - 1] > p || part[i - W] > p)) c = F(c / 5) * 5 + 4;
+        let val = colors[c],
+          h = i % W,
+          r = F(i / W);
+        data[i] = 0xff000000 | ((val & 255) << 16) | (val & 65280) | (val >> 16);
+        left = min(left, h);
+        right = max(right, h);
+        top = min(top, r);
+        bt = max(bt, r);
+      }
+      g.canvas.width = right - left + 1;
+      g.canvas.height = bt - top + 1;
+      g.putImageData(im, -left, -top);
+      let frame = { img: g.canvas, x: left - X, y: top - Y, bones };
+      atlas.set(key, frame);
+      return frame;
+    }
+
+    let G = C,
+      clock = 0,
+      cam = 160;
+    const ink = "#090f20",
+      gold = "#f5ce83",
+      paper = "#fff5dd",
+      muted = "#a5b4ca",
+      cyan = "#62eeff",
+      red = "#ff675a",
+      accent = [cyan, red],
+      names = ["五条悟", "两面宿傩"],
+      font = '"Noto Sans CJK SC","Microsoft YaHei",sans-serif';
+    function rect(c, x, y, w, h) {
+      G.fillStyle = c;
+      G.fillRect(R(x), R(y), R(w), R(h));
+    }
+    function path(c, p, w = 0) {
+      G.beginPath();
+      for (let i = 0; i < p.length; i += 2) G.lineTo(R(p[i]), R(p[i + 1]));
+      if (w) {
+        G.strokeStyle = c;
+        G.lineWidth = w;
+        G.stroke();
+      } else {
+        G.fillStyle = c;
+        G.fill();
+      }
+    }
+    function oval(c, x, y, r, h = r, w = 0, a = 0, z = PI * 2) {
+      G.beginPath();
+      G.ellipse(x, y, max(0, r), max(0, h), 0, a, z);
+      if (w) {
+        G.strokeStyle = c;
+        G.lineWidth = w;
+        G.stroke();
+      } else {
+        G.fillStyle = c;
+        G.fill();
+      }
+    }
+    function label(s, x, y, size = 10, c = paper, align = "center", ctx = U, style = "900") {
+      ctx.font = style + " " + size + "px " + font;
+      ctx.fillStyle = c;
+      ctx.textAlign = align;
+      ctx.textBaseline = "middle";
+      if (ctx === U && state === "fight" && !overlay && (size >= 13 || y === 53)) {
+        ctx.save();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = ink;
+        ctx.strokeText(s, x, y);
+        ctx.restore();
+      }
+      ctx.fillText(s, x, y);
+    }
+    function clip(x, y, w, h) {
+      G.save();
+      G.beginPath();
+      G.rect(x, y, w, h);
+      G.clip();
+    }
+    function sprite(f, x, y, scale = 1) {
+      G.drawImage(
+        f.img,
+        R(x + scale * f.x),
+        R(y + scale * f.y),
+        R(f.img.width * scale),
+        R(f.img.height * scale),
+      );
+    }
+    const glows = {};
+    function glow(c, x, y, r, alpha = 0.6) {
+      if (!glows[c]) {
+        const g = surface(128, 128);
+        g.fillStyle = c;
+        for (let y = 0; y < 128; y += 2)
+          for (let x = 0; x < 128; x += 2) {
+            const noise = [0, 0.5, 0.75, 0.25][((x / 2) % 2) + 2 * ((y / 2) % 2)];
+            g.globalAlpha = clamp(F(4 * (1 - hypot(x - 63, y - 63) / 64) + noise) / 4, 0, 1);
+            g.fillRect(x, y, 2, 2);
+          }
+        glows[c] = g.canvas;
+      }
+      G.save();
+      G.globalAlpha *= alpha;
+      G.globalCompositeOperation = "lighter";
+      G.drawImage(glows[c], x - r, y - r, 2 * r, 2 * r);
+      G.restore();
+    }
+    function rng(a) {
+      return () => {
+        let t = (a += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    let layers = [],
+      pools = [],
+      mask = surface(960, 60),
+      reflection = surface(640, 60);
+    // Static scenery is seeded and built once, then composited at six scroll rates.
+    function scene() {
+      function layer(w, seed, fn) {
+        G = surface(w, 360);
+        let r = rng(seed);
+        fn((n = 1) => F(r() * n));
+        layers.push(G.canvas);
+      }
+      layer(660, 1101, (r) => {
+        let y = 0;
+        [
+          "070a18",
+          "0a1021",
+          "0e172b",
+          "131f36",
+          "192841",
+          "21324b",
+          "2b3d54",
+          "374958",
+          "46545b",
+        ].forEach((c, i) => {
+          let h = [34, 30, 28, 26, 24, 22, 20, 18, 140][i];
+          rect("#" + c, 0, y, 660, h);
+          loop(660, (x) => rect("#" + c, x, y - r(3), 1, 3));
+          y += h;
+        });
+        loop(68, () => rect("#b6d7f4", r(660), r(142), 1, 1));
+        G.save();
+        G.translate(0, 14);
+        glow("#72caff", 486, 68, 89, 0.4);
+        oval("#c2d5de", 486, 68, 24);
+        oval("#fff7da", 484, 66, 22);
+        oval("#172940", 506, 48, 8);
+        loop(16, (i) => {
+          let a = i * 27,
+            h = (i * 33) % 19;
+          oval("#99acc02c", 486 + sin(a) * h, 68 + cos(a) * h, 1 + (i % 3));
+        });
+        G.restore();
+        loop(7, (i) => {
+          let x = r(600) - 40,
+            y = 54 + r(84);
+          loop(7, (j) => {
+            let a = x + j * 19,
+              h = y + r(9);
+            path("#44557868", [a - 36, h + 3, a, h, a + 12, h - 3, a + 62, h + 4]);
+          });
+        });
+      });
+      layer(688, 2203, (r) => {
+        for (let x = 0; x < 688;) {
+          let w = 22 + r(30),
+            y = 109 + r(99);
+          if (abs(x - 455) < 42) y = 132;
+          rect("#141f37", x, y, w, 260);
+          rect("#30425b", x, y, 2, 210);
+          rect("#1a2942", x + 6, y - 7, w / 2, 8);
+          rect("#182338", x + 9, y - 25, 1, 25);
+          rect("#ff6982", x + 9, y - 25, 1, 2);
+          for (let i = x + 4; i < x + w - 3; i += 5)
+            for (let j = y + 5; j < 250; j += 7)
+              rect(r(9) ? "#202e49" : ["#a58161", "#528c9a", "#aa586c"][r(3)], i, j, 2, 3);
+          x += w - 1;
+        }
+        for (let x of [150, 355, 551]) {
+          let y = x === 355 ? 130 : 96;
+          rect("#091426", x, y, 46, 136);
+          rect("#31405a", x, y, 3, 136);
+          loop(18, (i) => {
+            rect("#22304a", x, y + 6 * i, 46, 2);
+            rect("#6aa6bc", x + r(38), y + 6 * i, 3, 1);
+          });
+          loop(6, (i) => path("#202942", [x + 7 * i, y, x + 7 * i, y - 18, x + 7 * i + 7, y - 5], 1));
+          rect("#723e63", x, y - 18, 44, 2);
+        }
+        for (let x of [216, 316, 397, 519, 609]) {
+          let y = 107 + (x % 32);
+          rect("#13233c", x, y, 25, 130);
+          rect("#314460", x, y, 4, 120);
+          rect("#263652", x + 2, y - 5, 17, 5);
+          rect("#1d304b", x + 6, y - 16, 1, 13);
+          loop(10, (i) => {
+            rect("#283653", x + 5, y + 3 + i * 6, 18, 3);
+            rect(i % 4 ? "#40607b" : "#be887d", x + 5 + r(14), y + 3 + i * 6, 3, 2);
+          });
+        }
+        rect("#506f9426", 0, 175, 688, 130);
+      });
+      layer(768, 3307, (r) => {
+        for (let [x, w, y] of [
+          [0, 110, 64],
+          [114, 116, 90],
+          [242, 59, 145],
+          [570, 90, 73],
+          [665, 115, 57],
+        ]) {
+          rect("#12192d", x, y, w, 260);
+          for (let j = y; j < 270; j += 18) {
+            rect("#253149", x, j, w, 3);
+            rect("#35445d", x, j, w, 1);
+            for (let i = x + 4; i < x + w - 7; i += 12) {
+              if (r(4) === 0) continue;
+              rect(r(7) ? "#0b1222" : "#4c4160", i, j + 4, 9, 12);
+              rect("#233251", i, j + 4, 2, 12);
+              if (!r(4)) path("#303953", [i, j + 4, i + 8, j + 4, i, j + 14]);
+            }
+          }
+          for (let i = x; i < x + w; i += 9) {
+            let h = r(26);
+            rect("#172238", i, y - h, 9, h);
+            rect("#36445d", i, y - h, 8, 2);
+            rect("#162135", i, y - h - 9, 1, 10);
+          }
+          rect("#3d5060", x, y, 3, 180);
+          rect("#070e20", x + w - 8, y, 8, 180);
+        }
+        G.globalCompositeOperation = "source-atop";
+        rect("#19253b4d", 0, 0, 768, 275);
+        G.globalCompositeOperation = "source-over";
+        rect("#6295cc12", 0, 170, 768, 60);
+        for (let x of [0, 505]) {
+          let w = x ? 263 : 430;
+          rect("#10182a", x, 174, w, 15);
+          rect("#45516a", x, 174, w, 2);
+          rect("#273652", x, 181, w, 3);
+          for (let i = x; i < x + w; i += 14) rect("#111a2e", i, 165, 2, 10);
+          rect("#162033", x, 165, w, 2);
+          for (let i = x + 9; i < x + w - 22; i += 104)
+            path("#121e33", [i - 8, 189, i + 28, 189, i + 19, 203, i + 18, 279, i, 279, i, 201]);
+        }
+        loop(6, (i) =>
+          path("#162133", [426, 175 + i * 2, 436 + r(11), 179 + r(12), 444 + r(16), 190 + r(12)], 1),
+        );
+        function sign(x, y, t, s, c, vert = false) {
+          G.save();
+          G.translate(x, y);
+          G.rotate(t * rad);
+          let w = vert ? 25 : 16 * s.length + 8,
+            h = vert ? 74 : 21;
+          glow(c, w / 2, h / 2, 72, 0.22);
+          rect(ink, -3, -3, w + 6, h + 6);
+          rect(c, 0, 0, w, h);
+          rect("#1b1b34", 1, 1, w - 2, h - 2);
+          rect(c + "25", 2, 2, w - 4, h - 4);
+          [...s].forEach((a, i) =>
+            label(
+              a,
+              vert ? 12 : 12 + i * 16,
+              vert ? 11 + i * 17 : 10,
+              14,
+              s.length === 5 && ![2, 4].includes(i) ? "#663359" : c,
+              "center",
+              G,
+            ),
+          );
+          G.restore();
+        }
+        sign(178, 74, -7, "朝雾百货", "#ff62ae", true);
+        sign(540, 116, 4, "夜航照相", "#42e8ff");
+        sign(6, 130, 12, "三日月饭店", "#cf5583");
+      });
+      function rock(x, y, w) {
+        path("#0d1526", [
+          x - w,
+          y,
+          x - w * 0.6,
+          y - w * 0.65,
+          x + 0.3 * w,
+          y - w * 0.83,
+          x + w,
+          y - w * 0.3,
+          x + w * 0.8,
+          y,
+        ]);
+        path("#45536b", [
+          x - w,
+          y,
+          x - w * 0.6,
+          y - w * 0.65,
+          x + 0.3 * w,
+          y - w * 0.83,
+          x + w,
+          y - w * 0.3,
+          x,
+          y - w * 0.54,
+        ]);
+        path("#28334a", [x - w, y, x, y - w * 0.54, x + w * 0.8, y]);
+      }
+      layer(864, 4409, (r) => {
+        path("#10192a", [0, 146, 155, 150, 289, 190, 266, 203, 192, 184, 206, 283, 0, 285]);
+        loop(3, (i) => path("#38465d", [0, 150 + 5 * i, 150, 155 + 5 * i, 285, 190 + 5 * i], 2));
+        loop(10, (i) => path("#101729", [270, 190 + i, 290 + r(20), 205, 301 + r(14), 215 + r(20)], 1));
+        loop(12, (i) => {
+          let x = i * 15;
+          path("#34435a", [x, 189, x + 13, 191, x + 5, 196 + r(40)]);
+        });
+        for (let x of [66, 171]) {
+          rect("#263248", x, 183, 22, 95);
+          rect("#465571", x, 183, 4, 95);
+        }
+        G.save();
+        G.translate(-45, 0);
+        rect("#101729", 214, 128, 7, 139);
+        oval(ink, 218, 128, 20);
+        oval("#7a8999", 218, 128, 16);
+        oval("#283049", 218, 128, 14);
+        loop(12, (i) =>
+          rect("#b4b199", 218 + sin((i * PI) / 6) * 12, 128 + cos((i * PI) / 6) * 12, 1, 2),
+        );
+        path(paper, [229, 130, 218, 128, 224, 134], 1);
+        G.restore();
+        G.save();
+        G.translate(565, 211);
+        G.rotate(-0.106);
+        rect("#3b475c", 0, 0, 220, 69);
+        rect("#637183", 0, 0, 220, 3);
+        rect("#1b314a", 0, 43, 220, 10);
+        rect("#0c162a", 0, 67, 220, 9);
+        loop(7, (i) => {
+          let x = 5 + i * 31;
+          rect("#182036", x, 11, 26, 27);
+          rect(i === 2 ? "#896759" : "#26354e", x + 1, 12, 24, 24);
+          path("#091327", [x, 12, x + 21, 12, x + 14, 18, x + 22, 23, x + 4, 35]);
+          rect("#543644", x, 38, 1, 6 + r(22));
+        });
+        G.restore();
+        for (let x = 0; x < 870; x += 10) rock(x, 287, 12 + r(19));
+        for (let x of [290, 540, 790]) loop(20, () => rock(x + r(95) - 45, 276 + r(12), 9 + r(34)));
+        loop(450, (i) => {
+          let x = r(864),
+            y = 266 + r(19);
+          rock(x, y, 1 + r(5));
+        });
+        for (let x of [28, 122, 259, 467, 807]) {
+          let y = 265 - r(16);
+          path("#10172c", [x - 11, 280, x + 22, y, x + 27, y + 2, x, 280]);
+          path("#536177", [x - 11, 278, x + 22, y], 1);
+        }
+        rect("#0e19394d", 0, 180, 864, 106);
+      });
+      layer(960, 5501, (r) => {
+        rect("#1b263c", 0, 286, 960, 74);
+        rect("#56627a", 0, 286, 960, 1);
+        for (let y of [291, 300, 313, 331, 352]) rect("#121b30", 0, y, 960, 1);
+        loop(36, (i) => path("#131d30", [i * 27, 287, i * 44 - 300, 360], 1));
+        loop(1300, (i) => rect(i % 2 ? "#48557050" : "#090f2048", r(960), 287 + r(73), r(6), 1));
+        for (let x of [120, 610])
+          loop(7, (i) => {
+            let a = x + i * 36,
+              b = a + (a - 480) * 0.25;
+            path("#48546a", [a, 290, a + 15, 290, b + 26, 360, b, 360]);
+            loop(36, () => {
+              let z = r(70);
+              rect("#263149", a + ((b - a) * z) / 70 + r(23), 290 + z, 1 + r(9), 1 + r(3));
+            });
+          });
+        loop(18, () => {
+          let x = r(960),
+            y = 289 + r(60);
+          loop(7, () => {
+            let a = x + 6 + r(12),
+              b = y + r(18) - 9;
+            path("#536079", [x, y + 2, a, b + 2], 1);
+            path("#0a1123", [x, y, a, b], 2);
+            if (!r(3)) path(ink, [x, y, x + 3, y + 13, x + 12, y + 15], 1);
+            x = a;
+            y = b;
+          });
+        });
+        for (let x of [80, 236, 345, 478, 674, 840]) {
+          let y = 312 + r(35);
+          pools.push([x, y]);
+          loop(17, (i) => {
+            let w = R(61 * Math.sqrt(1 - ((i - 8) / 9) ** 2)) - r(13);
+            rect("#526882", x - w - 2, y + i - 8, w * 2 + 4, 1);
+            rect("#132941", x - w, y + i - 8, w * 2, 1);
+            mask.fillRect(x - w, y + i - 308, 2 * w, 1);
+            rect(x < 400 ? "#a04779" : "#236680", x + r(14), y + i - 8, r(24), 1);
+          });
+        }
+        loop(102, () => rock(r(960), 292 + r(70), 2 + r(5) ** 2 * 0.65));
+      });
+      layer(1040, 6441, (r) => {
+        for (let x of [0, 940]) {
+          path("#070b14", [x, 360, x, 315, x + 48, 335, x + 107, 349, x + 110, 360]);
+          path("#070b14", [x, 300, x + 76, 328, x + 67, 360], 7);
+          path("#314158", [x, 296, x + 76, 324], 1);
+        }
+      });
+      G = C;
+    }
+    scene();
+    function city() {
+      layers.slice(0, 5).forEach((l, i) => G.drawImage(l, -R(cam * [0.05, 0.15, 0.4, 0.7, 1][i]), 0));
+      for (let i = 0; i < 3; i++) {
+        G.beginPath();
+        G.moveTo(-10, 30 * i - 35);
+        G.quadraticCurveTo(215 - cam * 0.3, 105 + 20 * i + sin(clock * 0.034) * 2, 390 + i * 127, -12);
+        G.strokeStyle = "#080d1c";
+        G.stroke();
+      }
+      loop(32, (i) => {
+        let a = (i * 97 + clock * 0.34) % 640,
+          h = (i * 53 + clock * 4) % 300;
+        path("#a7c4e639", [a, h, a - 1, h + 6], 1);
+      });
+      for (let i = 0; i < 6; i++)
+        glow("#547cae", ((i * 239 + clock * 0.16) % 850) - 100, 232 + (i % 2) * 14, 110, 0.13);
+      if ([140, 141, 142, 148, 149].includes(clock % 360))
+        rect("#10142ac0", 540 - R(cam * 0.4), 117, 36, 20);
+    }
+    const lens = surface(88, 88);
+    function distort(x, y) {
+      let X = R(x - cam) - 44,
+        Y = R(y) - 44;
+      lens.drawImage(C.canvas, -X, -Y);
+      for (let r = 42; r > 24; r -= 5) {
+        G.save();
+        G.beginPath();
+        G.arc(X + 44, Y + 44, r, 0, 7);
+        G.clip();
+        let z = 2 + F((42 - r) * 0.32);
+        G.drawImage(lens.canvas, X - z, Y - z, 88 + 2 * z, 88 + 2 * z);
+        G.restore();
+      }
+    }
+    function reflect() {
+      let g = reflection;
+      g.save();
+      g.setTransform(1, 0, 0, -0.55, 0, 165);
+      g.drawImage(C.canvas, 0, 0);
+      g.restore();
+      g.globalCompositeOperation = "destination-in";
+      if (!field && !neutral) g.drawImage(mask.canvas, -R(cam), 0);
+      g.globalCompositeOperation = "source-over";
+      G.globalAlpha = field || neutral ? 0.25 : 0.42;
+      for (let i = 0; i < 60; i += 2)
+        G.drawImage(g.canvas, 0, i, 640, 2, R(sin(i * 0.7 + clock * 0.05) * 2), 300 + i, 640, 2);
+      G.globalAlpha = 1;
+      if (field || neutral) {
+        if (field?.f.b) rect("#b3142644", 0, 301, 640, 59);
+        return;
+      }
+      for (let [x, y] of pools)
+        loop(8, (i) => rect("#9cb9dd74", x - cam - 34 + i * 10, y + sin(i * 15) * 6, 3 + (i % 5), 1));
+      G.drawImage(layers[5], -R(cam * 1.25), 0);
+    }
+
+    let demo = new URLSearchParams(location.search).get("demo"),
+      side = 0,
+      mode = 0,
+      level = 1,
+      state = "select",
+      overlay = "",
+      low = false,
+      mute = false,
+      buttons = [],
+      mouse = [-1, -1],
+      hint = -1;
+    const keysets = [
+        ["KeyA", "KeyD", "KeyW", "KeyS", "KeyJ", "KeyK", "KeyL", "KeyU", "KeyI", "ShiftLeft"],
+        [
+          "ArrowLeft",
+          "ArrowRight",
+          "ArrowUp",
+          "ArrowDown",
+          "Comma",
+          "Period",
+          "Slash",
+          "BracketLeft",
+          "BracketRight",
+          "ShiftRight",
+        ],
+      ],
+      actions = ["left", "right", "up", "down", "light", "heavy", "skill", "domain", "aux", "dash"],
+      fmt = (k) =>
+        ({
+          ArrowLeft: "←",
+          ArrowRight: "→",
+          ArrowUp: "↑",
+          ArrowDown: "↓",
+          Comma: ",",
+          Period: ".",
+          Slash: "/",
+          BracketLeft: "[",
+          BracketRight: "]",
+          ShiftLeft: "左Shift",
+          ShiftRight: "右Shift",
+        })[k] || k.slice(3);
+    const skills = [
+      [
+        ["苍", "吸引敌人与碎石"],
+        ["赫", "强力击退，撞墙追加伤害"],
+        ["瞬移", "后撤，下+术穿至背后"],
+        ["茈", "蓄力贯穿，吞噬飞行道具"],
+        ["不可侵", "按住持续耗能，停滞攻击"],
+        ["反转术式", "站立恢复，可被打断"],
+        ["无量空处", "领域必中，禁锢敌人 3 秒"],
+      ],
+      [
+        ["解", "快速远程斩击"],
+        ["捌", "近身连斩，敌人血越多越痛"],
+        ["领域展延", "开关穿透近战，禁用斩击"],
+        ["灶 · 火矢", "蓄力射出爆炸火箭"],
+        ["领域展延", "开关穿透近战，禁用斩击"],
+        ["反转术式", "站立恢复，可被打断"],
+        ["伏魔御厨子", "开放领域，持续必中斩击"],
+        ["空间斩", "满咒力，跳跃或瞬移躲避"],
+      ],
+    ];
+    function table(b, i) {
+      let [l, r, w, s, j, k, h, u, a, z] = keysets[i].map(fmt);
+      return [
+        [l + "  " + r + "  " + w + "  " + s, "移动 / 跳 / 蹲，后退或蹲防"],
+        [j + "  " + k, "轻攻三连 / 重攻 · 可空中"],
+        [i ? z : "Space", "冲刺 · 或双击方向"],
+        ...[
+          h,
+          "前 + " + h,
+          b ? "后+" + h + "/" + a : "后/↓+" + h,
+          w + " + " + h,
+          a,
+          s + " + " + a,
+          u,
+          s + " + " + u,
+        ]
+          .slice(0, 7 + b)
+          .map((key, n) => [key, ...skills[b][n], n])
+          .filter((row) => !b || row[3] !== 4),
+      ];
+    }
+    const hover = (x, y, w, h) => mouse[0] >= x && mouse[0] < x + w && mouse[1] >= y && mouse[1] < y + h;
+    function area(x, y, w, h, fn) {
+      buttons.push({ x, y, w, h, fn });
+      return hover(x, y, w, h);
+    }
+    function panel(x, y, w, h, c, line = "#526078", a = 5) {
+      function shape(x, y, w, h, c) {
+        path(c, [x + a, y, x + w, y, x + w, y + h - a, x + w - a, y + h, x, y + h, x, y + a]);
+      }
+      shape(x, y, w, h, line);
+      shape(x + 1, y + 1, w - 2, h - 2, c);
+    }
+    function button(s, x, y, w, h, fn, on = false, col = gold) {
+      let hi = area(x, y, w, h, fn);
+      panel(x, y, w, h, on ? col : hi ? "#31425b" : "#101a2b", on ? col : hi ? paper : "#46536b");
+      label(s, x + w / 2, y + h / 2 - 1, 10, on ? ink : hi ? paper : "#c2cede");
+    }
+    function icon(i, x, y, c, b) {
+      G.save();
+      G.translate(x, y);
+      G.strokeStyle = c;
+      if (b && i !== 5) {
+        if (i < 2) loop(i ? 3 : 1, (j) => path(c, [-7 + j * 3, 6, 1 + j * 3, -6, -2 + j * 3, 3]));
+        if (i === 2) {
+          rect(c, -4, -3, 8, 9);
+          path(gold, [-5, -3, -3, -8, 0, -4, 4, -7, 5, -3]);
+        }
+        if (i === 3) path(c, [-8, 1, 2, -1, 0, -4, 8, 0, 0, 4, 2, 2]);
+        if (i === 6) {
+          path(c, [-8, -2, 0, -7, 8, -2]);
+          rect(c, -5, -1, 2, 7);
+          rect(c, 3, -1, 2, 7);
+          rect(c, -7, 5, 14, 1);
+        }
+        if (i === 7) {
+          rect(c, -9, 0, 18, 2);
+          path(paper, [-4, 6, 4, -6, 1, 2]);
+        }
+        G.restore();
+        return;
+      }
+      switch (i) {
+        case 0:
+          for (let j = 0; j < 3; j++) {
+            oval(c, 2, 0, 4, 4, 1.4, 1, 4.5);
+            G.rotate(2.094);
+          }
+          break;
+        case 1:
+          oval(c, 0, 0, 5, 5, 1);
+          oval(c, 0, 0, 2);
+          break;
+        case 2:
+          for (let i of [-3, 1]) path(c, [i - 2, -5, i + 2, 0, i - 2, 5], 1.7);
+          break;
+        case 3:
+          path(c, [0, -7, 2, -2, 6, 0, 2, 2, 0, 7, -2, 2, -6, 0, -2, -2]);
+          break;
+        case 4:
+          path(c, [-5, -5, 0, -6, 5, -5, 4, 2, 0, 6, -4, 2, -5, -5], 1.4);
+          break;
+        case 5:
+          rect(c, -1, -5, 2, 11);
+          rect(c, -5, -1, 11, 2);
+          break;
+        case 6:
+          path(c, [-6, 0, 0, -6, 6, 0, 0, 6, -6, 0], 1);
+          oval(c, 0, 0, 2);
+          break;
+        default:
+          path(c, [-6, 5, 6, -6, 1, 2]);
+      }
+      G.restore();
+    }
+    function portrait(b) {
+      let d = b ? -1 : 1,
+        x = b ? 432 : 18,
+        y = 45,
+        c = accent[b],
+        on = b === side || mode,
+        center = x + 95;
+      let hi = area(x, y, 190, 215, () => {
+        side = b;
+        hint = -1;
+      });
+      panel(x, y, 190, 215, b ? "#391525" : "#0d2844", on ? c : hi ? paper : "#627088", 10);
+      clip(x + 2, y + 2, 186, 211);
+      G.globalAlpha = 0.45;
+      G.drawImage(layers[2], b ? -120 : -50, 42);
+      G.globalAlpha = 1;
+      glow(b ? "#fc3726" : "#007eff", center, 151, 154, 0.86);
+      let r = rng(b + 351);
+      oval(c + "38", center, 147, 79);
+      oval(c, center, 147, 79, 79, 1);
+      oval(c + "99", center, 147, 83, 83, 1);
+      loop(90, (i) => {
+        let X = x + r() * 190,
+          Y = y + r() * 210,
+          h = r() * 30;
+        path(c + "68", [X, Y, X - d * h, Y + h * 0.68, X - d * h + 4, Y + h * 0.68]);
+      });
+      let f = bake(b, d, "idle" + [0, 1, 2, 3][F(clock / 12) % 4], 4);
+      sprite(f, center - d * 12, 78 - f.y, 1);
+      loop(42, (i) => {
+        let a = x + r() * 190,
+          h = 245 - ((i * 39 + clock * 0.36) % 178);
+        path(i % 4 ? c : paper, [a, h, a + d * 3, h - 5, a + 2, h]);
+      });
+      for (let i = 0; i < 67; i++)
+        rect(
+          "#060b16" +
+            F((251 * (i + 1)) / 67)
+              .toString(16)
+              .padStart(2, "0"),
+          x,
+          192 + i,
+          190,
+          1,
+        );
+      if (!on) rect("#0a0c1b49", x, y, 190, 215);
+      G.restore();
+      let tag = side === b ? "1P" : mode ? "2P" : "CPU";
+      panel(x + 6, 52, 35, 16, on ? c : ink, c);
+      label(tag, x + 23, 59, 10, on ? ink : c);
+      label(names[b], center + 1, 228, 27, ink);
+      label(names[b], center, 226, 27, paper);
+      label(b ? "S U K U N A    /    御 厨 子" : "G O J O    /    无 下 限 咒 术", center, 248, 8, c);
+      if (on) {
+        rect(c, x + 6, y, 48, 2);
+        rect(c, x + 134, 258, 49, 2);
+      }
+    }
+    function select() {
+      city();
+      rect("#060b19a8", 0, 0, 640, 360);
+      button("操作表  ?", 18, 12, 67, 20, () => (overlay = "help"));
+      button(mute ? "音效  关" : "音效  开", 555, 12, 67, 20, toggleSound);
+      label("五条悟  vs  两面宿傩", 320, 17, 19);
+      label("涩 谷 夜 战   /   S H I B U Y A", 320, 33, 8, gold);
+      portrait(0);
+      portrait(1);
+      let c = accent[side];
+      panel(217, 45, 206, 215, "#0a1222ef", "#54627a", 9);
+      label("术 式 一 览", 231, 61, 12, paper, "left");
+      label("1P   /   " + names[side], 410, 61, 10, c, "right");
+      rect("#43516b", 228, 74, 184, 1);
+      let row = hint;
+      table(side, 0)
+        .slice(3)
+        .forEach(([key, s, hint, skillIndex], i) => {
+          let y = 87 + i * 19;
+          if (hover(224, y - 9, 192, 19)) {
+            row = skillIndex;
+            rect("#22334a", 224, y - 8, 192, 17);
+          }
+          icon(skillIndex, 237, y, c, side);
+          label(s, 252, y - 1, 10, paper, "left");
+          panel(353, y - 7, 56, 14, "#19263a", "#394962", 3);
+          label(key, 381, y - 1, 9, c);
+        });
+      rect("#324259", 228, 231, 184, 1);
+      label(row < 0 ? "◂   A / D   选择角色   ▸" : skills[side][row]?.[1] || "", 320, 244, 9, muted);
+      rect("#080f1eeb", 0, 270, 640, 90);
+      rect("#38445a", 0, 270, 640, 1);
+      label("对战模式", 62, 289, 10, muted);
+      label("AI 难度", 360, 289, 10, muted);
+      ["单人对战", "双人·键盘"].forEach((s, i) =>
+        button(s, 98 + i * 99, 277, 96, 24, () => (mode = i), mode === i),
+      );
+      ["简单", "普通", "困难"].forEach((s, i) =>
+        button(
+          s,
+          393 + i * 74,
+          277,
+          71,
+          24,
+          () => {
+            mode = 0;
+            level = i;
+          },
+          !mode && level === i,
+        ),
+      );
+      for (let d of [-1, 1])
+        loop(3, (i) => path("#e4c185", [320 + d * (109 + i * 7), 317, 320 + d * (102 + i * 7), 338], 2));
+      panel(224, 312, 192, 33, area(224, 312, 192, 33, start) ? paper : gold, gold, 8);
+      label("开  战", 302, 327, 17, ink);
+      label("ENTER  ↵", 366, 328, 9, "#664627");
+    }
+
+    // Frame units. Startup, recovery-inclusive duration, cost, damage, reach, speed
+    const moves = {
+      L1: [4, 14, 0, 48, 68],
+      L2: [4, 15, 0, 53, 71],
+      L3: [6, 21, 0, 82, 77],
+      H: [11, 34, 0, 125, 82],
+      Air: [5, 21, 0, 75, 73],
+      Pull: [12, 30, 12, 60, 160],
+      Push: [9, 32, 17, 98, 26, 10],
+      Blink: [4, 22, 12],
+      Eclipse: [38, 64, 36, 245, 34, 7],
+      Shard: [6, 22, 6, 64, 18, 12],
+      Crack: [8, 36, 16, 20, 80],
+      Spear: [33, 57, 28, 173, 22, 9],
+      Sever: [46, 93, 100, 360],
+      Domain: [24, 48, 75],
+      Heal: [15, 86, 25],
+      Dash: [1, 11, 0],
+      Molten: [1, 12, 0],
+    };
+    const tune = {
+      shield: 0.31,
+      amp: 0.15,
+      wall: 70,
+      heal: 20,
+      domain: [180, 300],
+      clash: 180,
+      percent: 0.018,
+    };
+    function params(b, id) {
+      let [a, len, cost, damage, reach, speed] = moves[id],
+        extra = b ? { L1: 1, L2: 1, L3: 1, H: 4, Air: 1, Domain: 2 }[id] || 0 : 0;
+      return { a: a + extra, len: len + extra * 2, cost, damage, reach, speed };
+    }
+    function mixPose(name, A, B, f) {
+      poses[name] = poses[A].map(
+        (x, i) => x + (i > 2 && i < 9 ? ((poses[B][i] - x + 540) % 360) - 180 : poses[B][i] - x) * f,
+      );
+    }
+    let anim = [{}, {}],
+      jobs = [];
+    for (let b of [0, 1]) {
+      let pre = b ? "h" : "r";
+      for (let i = 0; i < 4; i++) {
+        const p = (poses[pre + "I" + i] = poses["idle" + i].slice()),
+          sway = [0, 2, 0, -2][i];
+        p[3] += b ? 8 : -7;
+        p[4] += b ? 6 : -3;
+        p[5] = (b ? -28 : -32) + sway;
+        p[6] = (b ? 12 : 32) - sway;
+        p[7] = (b ? 30 : 22) - sway;
+        p[8] = (b ? 56 : 103) + sway;
+        p[9] = b ? 19 : 14;
+        p[11] = b ? -18 : -13;
+      }
+      const unique = new Map();
+      for (let id in moves) {
+        let A = pre + id + "A",
+          B = pre + id + "B",
+          D = pre + id + "D",
+          follow = pre + id + "C";
+        if (!poses[A]) A = poses[pre + id] ? pre + id : id === "Dash" ? "dash0" : "";
+        if (!A) continue;
+        if (!poses[B]) B = id === "Dash" || id === "Blink" ? "dash1" : A;
+        let { a, len } = params(b, id),
+          arr = (anim[b][id] = []),
+          big = ["Domain", "Sever"].includes(id),
+          q = big ? 6 : id.startsWith("L") ? 2 : 4;
+        for (let t = 0; t < len; t++) {
+          let z = t - a,
+            key = pre + id + "_" + t;
+          if (z < 0 || (id === "Heal" && t < len - 9)) {
+            let f = Math.ceil((t / max(1, a - 2)) * q) / q;
+            if (id === "Heal" && t >= a && t < len - 9) {
+              poses[key] = poses[B].slice();
+              poses[key][5] += sin(t * 0.25) * 5;
+              poses[key][2] += sin(t * 0.21) * 1.5;
+            } else if (t === a - 1 && a > 3) mixPose(key, A, B, 0.51);
+            else if (f < 1) mixPose(key, pre + "I0", A, f);
+            else key = A;
+          } else if (z < (poses[B][0] || 4) || id === "Dash") key = B;
+          else if (poses[follow] && z < poses[B][0] + poses[follow][0]) key = follow;
+          else {
+            const start = a + poses[B][0] + (poses[follow]?.[0] || 0);
+            const phase = R((6 * (t - start + 1)) / max(1, len - start)) / 6;
+            const source = poses[follow] ? follow : B;
+            if (!poses[D]) mixPose(key, source, pre + "I0", phase);
+            else if (phase < 0.5) mixPose(key, source, D, phase * 2);
+            else mixPose(key, D, pre + "I0", phase * 2 - 1);
+          }
+          const signature = poses[key].join();
+          if (!unique.has(signature)) unique.set(signature, key);
+          arr.push(unique.get(signature));
+        }
+      }
+      let keys = new Set([
+        ...Object.keys(poses).filter((k) => !/^([rh])[A-Z]/.test(k)),
+        ...Object.values(anim[b]).flat(),
+        "rWard",
+      ]);
+      for (let d of [1, -1]) for (let k of keys) jobs.push(() => bake(b, d, k));
+    }
+    function warm() {
+      let t = performance.now();
+      while (jobs.length && performance.now() - t < 7) jobs.pop()();
+      if (jobs.length) requestAnimationFrame(warm);
+    }
+    let audioCtx, noise;
+    function soundInit() {
+      if (!window.AudioContext) return;
+      if (!audioCtx) {
+        audioCtx = new AudioContext();
+        noise = audioCtx.createBuffer(1, 24000, 48000);
+        let data = noise.getChannelData(0);
+        loop(data.length, (i) => (data[i] = Math.random() * 2 - 1));
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+    function toggleSound() {
+      mute = !mute;
+      sound("cast");
+    }
+    function sound(kind) {
+      if (!audioCtx || mute) return;
+      let ctx = audioCtx,
+        t = ctx.currentTime,
+        [hz, last, dur, vol] = {
+          swing: [1700, 290, 0.12, 0.12],
+          hit: [380, 55, 0.19, 0.32],
+          cast: [320, 3200, 0.35, 0.13],
+          domain: [1800, 70, 0.93, 0.34],
+          ko: [550, 38, 1.2, 0.45],
+        }[kind];
+      let n = ctx.createBufferSource(),
+        f = ctx.createBiquadFilter(),
+        g = ctx.createGain();
+      n.buffer = noise;
+      n.loop = true;
+      f.type = "lowpass";
+      f.frequency.setValueAtTime(hz, t);
+      f.frequency.exponentialRampToValueAtTime(last, t + dur);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      n.connect(f).connect(g).connect(ctx.destination);
+      n.start();
+      n.stop(t + dur);
+      if (kind !== "swing") {
+        let osc = ctx.createOscillator();
+        osc.frequency.setValueAtTime(kind === "cast" ? 110 : 158, t);
+        osc.frequency.exponentialRampToValueAtTime(kind === "cast" ? 650 : 26, t + dur);
+        osc.connect(g);
+        osc.start();
+        osc.stop(t + dur);
+      }
+    }
+    let held = {},
+      pressed = {},
+      taps = {},
+      fighters = [],
+      projectiles = [],
+      effects = [],
+      ghosts = [],
+      field = null,
+      neutral = 0,
+      time,
+      intro,
+      finish,
+      winner,
+      wins,
+      roundNo,
+      stop,
+      shake,
+      shakeMax,
+      power,
+      preview,
+      sim,
+      flash,
+      notice,
+      noticeTime;
+    function resetInput() {
+      held = {};
+      pressed = {};
+      taps = {};
+      document.querySelectorAll("button").forEach((e) => (e.className = ""));
+    }
+    function menu() {
+      overlay = "";
+      state = "select";
+      demo = "";
+      document.body.className = "";
+      resetInput();
+    }
+    function start() {
+      if (state === "select" && demo === "select") demo = "";
+      wins = [0, 0];
+      roundNo = 1;
+      newRound();
+    }
+    let roundWins;
+    function retry() {
+      if (finish) return;
+      wins = roundWins.slice();
+      newRound();
+    }
+    function newRound() {
+      roundWins = wins.slice();
+      resetInput();
+      overlay = "";
+      state = "fight";
+      document.body.className = "play";
+      cam = 160;
+      time = 3600;
+      intro = demo === "fight" || demo === "skill" ? 0 : 90;
+      finish = stop = shake = neutral = preview = sim = flash = noticeTime = 0;
+      effects = [];
+      projectiles = [];
+      ghosts = [];
+      field = null;
+      fighters = [side, 1 - side].map((b, i) => ({
+        b,
+        i,
+        x: i ? 638 : 322,
+        y: 0,
+        dx: 0,
+        vy: 0,
+        d: i ? -1 : 1,
+        hp: 1000,
+        trail: 1000,
+        mp: demo === "skill" ? 100 : 60,
+        act: "",
+        t: 0,
+        age: 0,
+        stun: 0,
+        down: 0,
+        inv: 0,
+        combo: 0,
+        ct: 0,
+        guard: false,
+        shield: false,
+        amp: false,
+        ai: 0,
+        dir: 0,
+        vars: {},
+        pose: "idle0",
+        delay: 0,
+        land: 0,
+        wall: 0,
+        lock: 0,
+        freeze: 0,
+        buf: null,
+        airVx: 0,
+        wake: 0,
+        guardHP: 100,
+        rest: 0,
+        used: {},
+        block: 0,
+        world: 0,
+      }));
+      if (demo === "skill") {
+        cast(fighters[0], "Eclipse");
+        cast(fighters[1], "Spear");
+        for (let i = 0; i < 43; i++) tick();
+        preview = 400;
+      }
+    }
+    function pause() {
+      if (overlay === "help") {
+        overlay = state === "fight" ? "pause" : "";
+        return;
+      }
+      if (state === "fight") {
+        overlay = overlay ? "" : "pause";
+        resetInput();
+      }
+    }
+    function press(code) {
+      if (held[code] || (overlay && !["KeyP", "Escape", "KeyH", "KeyR"].includes(code))) return;
+      if (state === "fight") {
+        const keys = keysets.find((keys) => keys.includes(code));
+        if (keys && keys.indexOf(code) >= 4) for (const key of keys.slice(4)) delete pressed[key];
+      }
+      held[code] = pressed[code] = true;
+      if (code === "Space" && state === "fight") pressed[keysets[0][9]] = true;
+      if (code === "Escape" || code === "KeyP") pause();
+      else if (code === "KeyH")
+        overlay = overlay === "help" ? (state === "fight" ? "pause" : "") : "help";
+      else if (state === "select" && !overlay) {
+        if (["KeyA", "ArrowLeft", "KeyD", "ArrowRight"].includes(code))
+          side = +(code === "KeyD" || code === "ArrowRight");
+        if (code === "Enter" || code === "Space") start();
+        if (code === "KeyW" || code === "ArrowUp") mode = 1 - mode;
+        if (code === "KeyS" || code === "ArrowDown") level = (level + 1) % 3;
+      } else if (overlay === "pause" && code === "KeyR") retry();
+      else if (state === "end" && code === "Enter") start();
+      if (["KeyA", "KeyD", "ArrowLeft", "ArrowRight"].includes(code)) {
+        if (clock - taps[code] < 14) pressed[keysets[+code.startsWith("Arrow")][9]] = true;
+        taps[code] = clock;
+      }
+    }
+    window.onkeydown = (e) => {
+      if (!e.repeat) {
+        soundInit();
+        press(e.code);
+      }
+      if (keysets.flat().includes(e.code) || e.code === "Space") e.preventDefault();
+    };
+    window.onkeyup = (e) => (held[e.code] = false);
+    window.onblur = () => {
+      resetInput();
+      if (state === "fight" && demo !== "fight" && demo !== "skill" && !overlay) pause();
+    };
+    function pointer(e) {
+      let r = U.canvas.getBoundingClientRect();
+      mouse = [((e.clientX - r.x) * 640) / r.width, ((e.clientY - r.y) * 360) / r.height];
+      U.canvas.style.cursor = buttons.some((b) => hover(b.x, b.y, b.w, b.h)) ? "pointer" : "default";
+    }
+    U.canvas.onpointermove = pointer;
+    U.canvas.onpointerdown = (e) => {
+      soundInit();
+      pointer(e);
+      let b = buttons
+        .slice()
+        .reverse()
+        .find((b) => hover(b.x, b.y, b.w, b.h));
+      if (b) b.fn();
+    };
+    const coarse = matchMedia("(pointer: coarse)").matches;
+    $("#pauseTouch").onclick = pause;
+    $("#fsBtn").onclick = async () => {
+      const tip = $("#fsTip");
+      try {
+        if (document.fullscreenElement) {
+          await document.exitFullscreen();
+          return;
+        }
+        const el = document.documentElement;
+        if (el.requestFullscreen) {
+          await el.requestFullscreen({ navigationUI: "hide" }).catch(() =>
+            el.requestFullscreen(),
+          );
+          try {
+            await screen.orientation.lock("landscape");
+          } catch (e) {}
+          return;
+        }
+        throw new Error("unsupported");
+      } catch (e) {
+        // iPhone Safari does not allow element fullscreen; guide to home-screen app mode.
+        tip.innerHTML =
+          "iPhone 浏览器不开放网页全屏。<br>点 Safari 的「分享」→「添加到主屏幕」，<br>再从桌面图标打开，就是真全屏横屏玩。";
+        tip.style.display = "block";
+        setTimeout(() => (tip.style.display = "none"), 6000);
+      }
+    };
+    window.oncontextmenu = (e) => e.preventDefault();
+    window.addEventListener("pointerup", soundInit);
+    for (let group of [
+      [null, 2, null, 0, 3, 1],
+      [9, 8, 7, 4, 5, 6],
+    ]) {
+      let s = document.createElement("section");
+      $("aside").append(s);
+      for (let i of group) {
+        let el = document.createElement(i === null ? "span" : "button");
+        s.append(el);
+        if (i === null) continue;
+        el.textContent = ["←", "→", "↑", "↓", "轻", "重", "术", "域", "辅", "冲"][i];
+        if (i < 4) continue;
+        if (i === 6) {
+          let startY;
+          el.onpointerdown = (e) => {
+            soundInit();
+            el.setPointerCapture(e.pointerId);
+            startY = e.clientY;
+            el.className = "on";
+          };
+          el.onpointerup = (e) => {
+            if (overlay || state !== "fight") return;
+            if (startY - e.clientY > 18) pressed[keysets[0][2]] = true;
+            pressed[keysets[0][6]] = true;
+          };
+          el.onlostpointercapture = () => (el.className = "");
+          continue;
+        }
+        el.onpointerdown = (e) => {
+          soundInit();
+          el.setPointerCapture(e.pointerId);
+          el.className = "on";
+          press(keysets[0][i]);
+        };
+        el.onlostpointercapture = () => {
+          held[keysets[0][i]] = false;
+          el.className = "";
+        };
+      }
+      if (group[1] === 2) {
+        let pointerId = null;
+        function steer(e) {
+          const box = s.getBoundingClientRect();
+          const x = (e.clientX - box.left) / box.width - 0.5,
+            y = (e.clientY - box.top) / box.height - 0.5;
+          const angle = Math.atan2(y, x),
+            active = hypot(x, y) > 0.1;
+          const directions = [-cos(angle), cos(angle), -sin(angle), sin(angle)];
+          directions.forEach((value, i) => {
+            const code = keysets[0][i],
+              on = active && value > 0.38;
+            if (on && !held[code]) pressed[code] = true;
+            held[code] = on;
+            s.children[group.indexOf(i)].className = on ? "on" : "";
+          });
+        }
+        s.onpointerdown = (e) => {
+          if (pointerId !== null) return;
+          soundInit();
+          pointerId = e.pointerId;
+          s.setPointerCapture(pointerId);
+          steer(e);
+        };
+        s.onpointermove = (e) => {
+          if (e.pointerId === pointerId) steer(e);
+        };
+        s.onlostpointercapture = (e) => {
+          if (e.pointerId !== pointerId) return;
+          pointerId = null;
+          for (let i = 0; i < 4; i++) held[keysets[0][i]] = false;
+          for (const el of s.children) el.className = "";
+        };
+      }
+    }
+    // Keyboard, touch and AI all produce the same intent per simulation step.
+    function read(f, o) {
+      if (demo === "skill") return {};
+      if (demo === "fight" || (!mode && f.i === 1)) return cpu(f, o);
+      let k = keysets[f.i],
+        h = (i) => held[k[i]],
+        p = (i) => pressed[k[i]],
+        dir = +!!h(1) - !!h(0),
+        back = dir * f.d < 0,
+        up = h(2) || p(2),
+        down = h(3) || p(3);
+      let id = p(7)
+        ? down && f.b
+          ? "Sever"
+          : "Domain"
+        : p(8) && down
+          ? "Heal"
+          : p(8) && f.b
+            ? "Molten"
+            : p(6) || (p(2) && h(6))
+              ? (f.b ? ["Shard", "Crack", "Molten", "Spear"] : ["Pull", "Push", "Blink", "Eclipse"])[
+                  up ? 3 : back || (!f.b && down) ? 2 : dir ? 1 : 0
+                ]
+              : p(4)
+                ? "L1"
+                : p(5)
+                  ? "H"
+                  : p(9)
+                    ? "Dash"
+                    : "";
+      return { id, dir, down, jump: p(2) && !id, shield: !f.b && h(8) && !down };
+    }
+    function cpu(f, o) {
+      let dist = abs(f.x - o.x),
+        l = demo === "fight" ? 1 : level,
+        b = f.b,
+        r = Math.random(),
+        id = "",
+        jump = false;
+      if (--f.ai <= 0) {
+        f.ai = [24, 14, 8][l];
+        f.dir = dist > 90 && dist < 210 && r < 0.2 ? -f.d : dist > 60 ? f.d : 0;
+        f.vars = {};
+        if (
+          !b &&
+          f.mp >= 12 &&
+          ((o.act === "Sever" && o.t >= 34) ||
+            projectiles.some((q) => q.id === "Eclipse" && abs(q.x - f.x) < 86))
+        ) {
+          id = "Blink";
+          f.dir = f.d;
+        } else if (o.act === "Sever" && o.t > 17 && l) jump = true;
+        else if (field && field.f !== f && f.mp >= 75 && r < [0.25, 0.55, 0.85][l]) id = "Domain";
+        else if (f.mp >= 75 && !field && !neutral && r < 0.4)
+          id = b && f.mp >= 100 && dist > 140 ? "Sever" : "Domain";
+        else if (
+          (o.act || projectiles.some((q) => q.f === o && abs(q.x - f.x) < 130)) &&
+          r < 0.18 + l * 0.18
+        ) {
+          if (!b && f.mp > 8) f.vars.shield = true;
+          else if (b && o.shield && !f.amp) id = "Molten";
+          else f.vars.down = true;
+        } else if (f.hp < 620 && dist > 190 && f.mp >= 25 && r < 0.19) id = "Heal";
+        else if (dist < 79) {
+          id = r < 0.42 ? "L1" : r < 0.71 ? "H" : b && !f.amp && f.mp >= 16 ? "Crack" : "L1";
+          if (l === 0 && r > 0.69) id = "";
+        } else if (r < 0.28 + l * 0.08 && f.mp >= 6)
+          id = b
+            ? f.amp
+              ? "Molten"
+              : f.mp >= 28 && r < 0.13
+                ? "Spear"
+                : "Shard"
+            : r < 0.13 && f.mp >= 36
+              ? "Eclipse"
+              : dist < 194
+                ? "Push"
+                : "Pull";
+        else if (r > 0.85) id = dist > 190 ? "Dash" : "L1";
+        else if (r > 0.76) jump = true;
+        if (f.amp && f.mp < 5) id = "Molten";
+      }
+      if (
+        f.confirm &&
+        ["L1", "L2"].includes(f.act) &&
+        f.t === params(b, f.act).a + 1 &&
+        r < [0.15, 0.5, 0.85][l]
+      )
+        id = f.act === "L2" && r < 0.32 ? "H" : "L1";
+      return { dir: f.dir, id, jump, ...f.vars };
+    }
+    function info(s) {
+      notice = s;
+      noticeTime = 65;
+    }
+    function cast(f, id) {
+      if (!id) return;
+      if (f.y > 0 && ["H", "L1"].includes(id)) id = "Air";
+      if (f.y > 0 && !["Air", "Blink", "Eclipse", "Spear"].includes(id)) return;
+      if (f.amp && ["Shard", "Crack", "Sever"].includes(id)) {
+        info("展延中 · 先按 I 或 ] 关闭");
+        return;
+      }
+      if (id === "Domain" && (neutral || field?.f === f)) return;
+      let m = params(f.b, id);
+      if (f.mp < m.cost) {
+        if (!f.i || mode) info(id === "Domain" && field ? "领域压制" : "咒力不足  /  " + m.cost);
+        return;
+      }
+      if (id === "Heal" && f.hp >= 1000) {
+        info("生命已满");
+        return;
+      }
+      f.mp -= m.cost;
+      f.act = id;
+      f.t = 0;
+      f.hit = false;
+      f.shield = f.guard = false;
+      f.buf = null;
+      f.wake = 0;
+      f.confirm = false;
+      if (field?.f === f && f.b && ["Shard", "Crack", "Sever"].includes(id)) f.t = 2;
+      if (id === "Molten") f.amp = !f.amp;
+      if (id === "Blink") f.retreat = f.dir * f.d < 0;
+      if (id === "Dash") f.dash = f.dir || f.d;
+      if (id === "Domain") {
+        f.amp = false;
+        f.inv = m.a + 2;
+      }
+      sound(id === "Domain" || id === "Sever" ? "domain" : m.cost ? "cast" : "swing");
+    }
+    function rumble(p, n) {
+      if (shake && power * (shake / shakeMax) ** 2 > p) return;
+      power = p;
+      shake = shakeMax = n;
+      if (p >= 5 && flash <= -20) flash = 3;
+    }
+    function burst(x, y, c, n = 14, type = "spark", life = 18) {
+      loop(n, (i) => {
+        let a = Math.random() * 6.28,
+          r = 1 + Math.random() * 6;
+        effects.push({
+          x,
+          y,
+          c: i % 4 ? c : paper,
+          vx: r * cos(a),
+          vy: r * sin(a),
+          life: life * (0.6 + Math.random() * 0.4),
+          t: 0,
+          type,
+        });
+      });
+      if (effects.length > 420) effects.splice(0, effects.length - 420);
+    }
+    function wave(x, y, c, life = 16, type = "ring") {
+      effects.push({ x, y, c, type, t: 0, life, vx: 0, vy: 0 });
+    }
+    let pending = null;
+    function immune(o) {
+      return o.inv || o.down || o.wake || (o.act === "Blink" && o.t >= 3 && o.t <= 13);
+    }
+    function hurt(f, o, id, raw) {
+      if (immune(o)) return false;
+      if (!pending) return resolveHit(f, o, id, raw);
+      pending.push([f, o, id, raw]);
+      return true;
+    }
+    function resolveHit(f, o, id, raw) {
+      let world = id === "Sever",
+        melee = ["L1", "L2", "L3", "H", "Air"].includes(id),
+        x = o.x,
+        y = 245 - o.y;
+
+      if (o.shield && !world && !(f.amp && melee)) {
+        wave(x + o.d * 23, y, cyan, 22, "stop");
+        if (melee || id === "Crack") f.freeze = 11;
+        return false;
+      }
+      let block = o.guard && !world,
+        heavy = ["H", "Push", "Eclipse", "Spear", "Sever"].includes(id),
+        last = id === "L3",
+        n = world ? 18 : heavy ? (id === "H" ? 10 : 12) : last ? 7 : 4;
+      const repeat = f.combo && f.used[id] ? 0.7 : 1;
+      const scale = max(
+        o.lock ? 0.18 : 0.12,
+        (1 - max(0, f.combo - 2) * 0.08) * (f.combo >= 8 ? 0.6 : 1) * repeat,
+      );
+      const chip = { Eclipse: 0.35, Spear: 0.25, Push: 0.15, Pull: 0.15, Shard: 0.15 }[id] || 0.08;
+      let damage = R(raw * (block ? chip : scale));
+      if (o.lock) {
+        damage = min(o.allowance, damage);
+        o.allowance -= damage;
+      }
+      if (melee && f.act === id) f.confirm = true;
+      o.hp = max(0, o.hp - R(damage));
+      o.delay = 24;
+      f.mp = min(100, f.mp + (block ? 2 : melee ? 12 : 3));
+      o.mp = min(100, o.mp + (block ? 4 : 8));
+      if (!block) {
+        if (!f.combo) f.used = {};
+        f.used[id] = true;
+        f.combo++;
+        f.ct = 50;
+        o.act = "";
+        o.freeze = 0;
+        o.airVx *= 0.5;
+        o.white = clock;
+        o.shield = false;
+        o.lowHit = id === "L2" || id === "Crack";
+        o.stun = o.lock
+          ? 2
+          : R(
+              repeat *
+                (heavy
+                  ? 24
+                  : last
+                    ? 18
+                    : id === "Crack"
+                      ? 10
+                      : id === "L1"
+                        ? 13
+                        : id === "L2"
+                          ? 14
+                          : 16),
+            );
+        o.dx = Math.sign(x - f.x || f.d) * (id === "Push" ? 21 : heavy ? 7 : last ? 3 : 1);
+        if (o.lock) o.dx *= 0.2;
+        else if (heavy || last) {
+          o.vy = id === "H" ? 7.5 : heavy ? 6 : 4;
+          o.launch = true;
+          o.wallBonus = id === "Push";
+        }
+        if (f.combo >= 9 && !o.lock) {
+          o.inv = 26;
+          o.stun = 6;
+        }
+      } else {
+        o.block = id === "Eclipse" ? 20 : heavy ? 14 : 9;
+        o.dx = -o.d * (id === "Eclipse" ? 9 : 1.4);
+        o.guardHP -= id === "Eclipse" ? 50 : heavy ? 18 : 6;
+        o.rest = 60;
+        if (o.guardHP <= 0) {
+          o.guardHP = 0;
+          o.block = 0;
+          o.guard = false;
+          o.stun = 45;
+          info("破防");
+        }
+      }
+      stop = max(stop, block ? (heavy ? 6 : 3) : n);
+      rumble(
+        block ? 1 : world ? 7 : heavy ? (id === "H" ? 4 : 5) : last ? 2 : 1,
+        world ? 22 : heavy ? 14 : n,
+      );
+      sound("hit");
+      burst(x, y, block ? cyan : heavy ? "#ff8b36" : gold, heavy ? 23 : 9);
+      wave(x, y, block ? cyan : gold, heavy ? 9 : 6, "star");
+      if (heavy) wave(x, y, accent[f.b]);
+      if (id === "Crack" || id === "Shard") wave(x, y, paper, id === "Shard" ? 25 : 11, "cut");
+      return true;
+    }
+    function domain(f, o) {
+      if (field && field.f !== f) {
+        field = null;
+        neutral = tune.clash;
+        stop = 24;
+        const center = clamp((o.x + f.x) / 2, 107, 853),
+          sign = Math.sign(f.x - o.x) || 1;
+        f.x = center + 75 * sign;
+        o.x = center - 75 * sign;
+        f.dx = o.dx = 0;
+        f.lock = o.lock = f.stun = o.stun = 0;
+        effects = effects.filter((e) => e.type !== "barrier");
+        wave(center, 175, paper, 32);
+        rumble(5, 14);
+        sound("domain");
+        return;
+      }
+      field = { f, age: 0, x: f.x, left: tune.domain[f.b] };
+      rumble(5, 14);
+
+      if (!f.b) {
+        o.lock = 180;
+        o.allowance = 380;
+        o.guard = o.wallBonus = o.launch = false;
+        o.y = o.vy = o.dx = o.down = o.airVx = o.wake = o.inv = o.block = o.stun = o.wall = 0;
+        o.shield = false;
+        if (o.act !== "Domain") o.act = "";
+      }
+    }
+    function action(f, o) {
+      let id = f.act;
+      if (!id) return;
+      let m = params(f.b, id),
+        z = f.t - m.a,
+        x = f.x,
+        d = f.d,
+        y = 242 - f.y,
+        dist = (o.x - x) * d;
+      if (id === "Dash" || (id === "Blink" && z === 0)) {
+        let a = id === "Dash" ? 9 * f.dash : f.retreat ? -130 * d : o.x + 48 * d - x;
+        if (id === "Blink" || f.t % 3 === 0)
+          loop(id === "Blink" ? 5 : 1, (i) =>
+            ghosts.push({ x: x + (i * a) / 5, y: f.y, b: f.b, d, t: i * 2, pose: "dash1" }),
+          );
+        f.x += a;
+        if (id === "Blink") {
+          f.x = clamp(f.x, 32, 928);
+          f.d = Math.sign(o.x - f.x) || d;
+          o.d = -f.d;
+          burst(x, 245, cyan, 22);
+        }
+      }
+      if (id === "Heal") {
+        if (z >= 0 && z % 10 === 0) f.hp = min(1000, f.hp + tune.heal);
+        if (f.t % 4 === 0) wave(f.x + sin(f.t) * 17, 286, "#6fffb4", 30, "heal");
+      }
+      if (id === "Domain" && !z) domain(f, o);
+      if (id === "Sever" && !z) {
+        if (o.y < 48) hurt(f, o, id, m.damage);
+        wave(x, 252, red, 23, "world");
+        rumble(7, 22);
+        stop = 18;
+      }
+      if (["Pull", "Push", "Eclipse", "Shard", "Spear"].includes(id) && z === 0) {
+        projectiles.push({
+          id,
+          f,
+          x: id === "Pull" ? x + clamp(o.x - d * 57 - x, -260, 260) : x + d * 46,
+          y: id === "Pull" ? 245 : y,
+          d,
+          t: 0,
+          life: id === "Pull" ? 63 : 116,
+          ...m,
+        });
+        sound("cast");
+      }
+      let multi = id === "Crack";
+      if (
+        multi
+          ? z >= 0 && z <= 16 && z % 4 === 0
+          : ["L1", "L2", "L3", "H", "Air"].includes(id) && z >= 0 && z < 4 && !f.hit
+      ) {
+        if (!z && id === "H") burst(x + d * 46, 298, "#bfad93", 12, "dust");
+        if (!z) f.x += d * (id === "H" ? 12 : 6);
+        if (dist >= -12 && dist < m.reach + 6 && abs(o.y - f.y) < (id === "Air" ? 87 : 68)) {
+          f.hit = true;
+          hurt(f, o, id, m.damage + (multi ? o.hp * tune.percent : 0));
+        }
+      }
+      if (++f.t >= m.len) {
+        f.act = "";
+        f.t = 0;
+      }
+    }
+
+    const cancels = {
+      L1: { L1: 5, H: 2, Push: 2, Shard: 2, Crack: 2 },
+      L2: { L1: 5, H: 2, Push: 2, Shard: 2, Crack: 2 },
+      H: {
+        Dash: 6,
+        Push: 6,
+        Pull: 6,
+        Blink: 6,
+        Eclipse: 6,
+        Shard: 6,
+        Crack: 6,
+        Spear: 6,
+        Sever: 6,
+        Domain: 6,
+        Heal: 6,
+        Molten: 6,
+      },
+    };
+    function control(f, o, k) {
+      if (f.buf && --f.buf.left <= 0) f.buf = null;
+      if (k.id || k.jump) f.buf = { id: k.id || "Jump", left: 8, dir: k.dir || 0 };
+      const intent = f.buf?.id;
+      if (f.down === 1) f.wake = 11;
+      if (f.wake) f.wake--;
+      if (f.guard) f.rest = 60;
+      else if (f.rest) f.rest--;
+      else f.guardHP = min(100, f.guardHP + 25 / 60);
+      for (let key of ["ct", "stun", "down", "inv", "delay", "land", "wall", "block"])
+        if (f[key]) f[key]--;
+      if (!f.ct) f.combo = 0;
+      if (!f.delay) f.trail = max(f.hp, f.trail - 4.5);
+      if (f.amp && (f.mp = max(0, f.mp - tune.amp)) === 0) f.amp = false;
+      if (f.freeze) {
+        f.freeze--;
+        return;
+      }
+      if (f.act) {
+        const from = f.act,
+          z = f.t - params(f.b, from).a;
+        if (from === "Heal" && f.t >= 15 && (k.down || k.dir * f.d < 0)) f.act = "";
+        else if (from === "Dash" && f.t >= 5 && intent && intent !== "Dash") f.act = "";
+        else {
+          if (f.confirm && z >= cancels[from]?.[intent]) {
+            f.dir = f.buf.dir;
+            cast(f, intent === "L1" ? (from === "L1" ? "L2" : "L3") : intent);
+            if (f.act === "H" && from !== "H") f.t = params(f.b, "H").a - 10;
+          }
+          return;
+        }
+      }
+      f.guard = f.shield = f.run = f.crouch = false;
+      if (f.block) f.guard = true;
+      f.d = Math.sign(o.x - f.x) || f.d;
+      f.dir = k.dir || 0;
+      if (intent === "Domain" && field && field.f !== f && !neutral) {
+        cast(f, intent);
+        if (f.act) {
+          f.stun = f.down = f.lock = 0;
+          return;
+        }
+      }
+      if (f.stun || f.down || f.lock || f.launch || f.block) return;
+      if (f.land) return;
+      if (intent && intent !== "Jump") {
+        f.dir = f.buf.dir;
+        if (!f.y || ["L1", "H", "Blink", "Eclipse", "Spear"].includes(intent)) {
+          f.buf = null;
+          cast(f, intent);
+        }
+      }
+      if (f.act) return;
+      if (intent === "Jump" && !f.y) {
+        f.buf = null;
+        f.airVx = f.dir * 3.35;
+        f.vy = 10.4;
+        f.land = 0;
+        f.guard = false;
+      }
+      f.shield = k.shield && f.mp >= tune.shield;
+      if (f.shield) f.mp -= tune.shield;
+      f.crouch = k.down && !f.y;
+      f.guard = !f.y && !f.shield && (f.crouch || f.dir * f.d < 0);
+      if (f.y || f.vy) f.airVx = clamp(f.airVx + 0.25 * f.dir, -3.35, 3.35);
+      else if (f.dir && !f.crouch && !f.shield) {
+        f.x += f.dir * (f.guard ? 1.65 : 3.35);
+        f.run = true;
+      }
+    }
+    function physics(f) {
+      f.x += f.dx + f.airVx;
+      f.dx *= f.wallBonus ? 0.95 : 0.85;
+      if (f.y || f.vy) {
+        f.y += f.vy;
+        f.vy -= 0.47;
+        if (f.y <= 0) {
+          f.airVx = f.y = f.vy = 0;
+          f.land = 5;
+          burst(f.x, 298, "#87a4cd", 6, "dust");
+          if (f.launch) {
+            f.down = 38;
+            f.launch = f.wallBonus = false;
+            f.dx = 0;
+          }
+        }
+      }
+      if (f.x < 32 || f.x > 928) {
+        if (f.launch && abs(f.dx) > 1) {
+          if (f.wallBonus) f.hp = max(0, f.hp - tune.wall);
+          f.dx *= -0.43;
+          f.vy = 4;
+          f.wall = 7;
+          f.wallBonus = false;
+          burst(f.x, 240, gold);
+          rumble(4, 10);
+        }
+        f.x = clamp(f.x, 32, 928);
+      }
+    }
+    function explode(q) {
+      wave(q.x, q.y, "#ff8035", 33, "fire");
+      wave(q.x, 298, "#f53515", 180, "scar");
+      burst(q.x, q.y, "#ff6e28", 58, "spark", 30);
+    }
+    function updateShots() {
+      for (let q of projectiles) {
+        let { id, f, d } = q,
+          o = fighters[1 - f.i],
+          pull = id === "Pull",
+          dist = abs(o.x - q.x);
+        if (q.dead) continue;
+        if (id === "Eclipse")
+          for (let p of projectiles)
+            if (p.f !== f && hypot(p.x - q.x, p.y - q.y) < 55) {
+              p.dead = true;
+              burst(p.x, p.y, "#d07aff", 25);
+            }
+        if (pull) {
+          if (dist < 160 && !immune(o)) {
+            o.x += (q.x - o.x) * 0.07;
+            if (dist < 40 && !q.hit) {
+              hurt(f, o, id, q.damage);
+              q.hit = true;
+            }
+          }
+        } else {
+          if (q.slow || (o.shield && dist < 56 && abs(q.y - 242 + o.y) < 66)) {
+            if (!q.slow) wave(q.x, q.y, cyan, 23, "stop");
+            q.slow = (q.slow || 0) + 1;
+            q.x += d * q.speed * ([0, 0.45, 0.15, 0.04][q.slow] || 0);
+            if (q.slow > 19) q.dead = true;
+          } else {
+            q.x += q.speed * d;
+            dist = abs(q.x - o.x);
+            if (id === "Spear" && q.t % 2 === 0) burst(q.x - d * 23, q.y, "#ff981b", 3, "spark", 11);
+            if (id === "Eclipse" && q.t % 2 === 0) burst(q.x - d * 11, q.y, "#cc87ff", 4, "spark", 15);
+            if (
+              !q.hit &&
+              dist < q.reach + 10 &&
+              q.y >= 195 - o.y - q.reach &&
+              q.y <= 300 - o.y + q.reach * 0.5
+            ) {
+              if (id === "Spear") explode(q);
+              q.hit = hurt(f, o, id, q.damage);
+              if (id !== "Eclipse") q.dead = true;
+            }
+            if (id === "Spear" && (q.x < 20 || q.x > 940 || q.t === 48) && !q.dead) {
+              explode(q);
+              if (hypot(dist, max(0, o.y - 58)) < 83 && !o.inv) hurt(f, o, id, q.damage);
+              q.dead = true;
+            }
+          }
+        }
+        if (++q.t > q.life || q.x < 0 || q.x > 960) q.dead = true;
+      }
+      projectiles = projectiles.filter((p) => !p.dead);
+    }
+    function poseOf(f) {
+      let i = f.age,
+        b = f.b;
+      if (f.lock && !f.stun && f.act !== "Domain") return "stun" + (F(i / 9) % 2);
+      if (f.down) return f.down > 33 ? "bounce" : f.down > 20 ? "down" : "getup" + F((20 - f.down) / 7);
+      if (f.wall) return "wallHit";
+      if (f.launch) return "launch" + (f.vy > 3 ? 0 : f.vy > 0 ? 1 : 2);
+      if (f.lock && f.stun) return f.lowHit ? "hitLow0" : "hitHigh0";
+      if (f.stun) return (f.lowHit ? "hitLow" : "hitHigh") + (f.stun > 13 ? 0 : 1);
+      if (f.act) return anim[b][f.act][f.t] || "idle0";
+
+      if (f.block) return "guardHit";
+      if (f.shield) return "rWard";
+      if (f.y)
+        return f.vy > 9.6
+          ? "jumpSquat"
+          : f.vy > 6
+            ? "jumpRise0"
+            : f.vy > 1
+              ? "jumpRise1"
+              : f.vy > -2
+                ? "jumpApex"
+                : f.vy > -6
+                  ? "jumpFall0"
+                  : "jumpFall1";
+      if (f.land) return "land";
+      if (f.crouch) return "crouch" + (1 + (F(i / 16) % 2));
+      if (f.guard && fighters[1 - f.i].act && abs(f.x - fighters[1 - f.i].x) < 110) return "guard1";
+      if (f.guard) return f.run ? "walkB" + (F(i / 7) % 4) : "guard1";
+      return f.run ? "run" + (F(i / 4) % 8) : "idle" + (F(i / 11) % 4);
+    }
+    // Advance the match exactly one 60 Hz tick. No rendering inside this step.
+    function tick() {
+      if (overlay) {
+        pressed = {};
+        return;
+      }
+      clock++;
+      if (state !== "fight") return;
+      if (preview) {
+        if (!--preview) newRound();
+        return;
+      }
+      if (intro) {
+        if (intro > 6) pressed = {};
+        intro--;
+        return;
+      }
+      if (shake) shake--;
+      flash--;
+      noticeTime--;
+      for (let e of effects) {
+        let dt = stop ? 0.25 : 1;
+        e.t += dt;
+        e.x += e.vx * dt;
+        e.y += e.vy * dt;
+        e.vy += dt * (e.type === "dust" ? 0.32 : e.type === "spark" ? 0.1 : 0);
+      }
+      effects = effects.filter((e) => e.t < e.life);
+      ghosts = ghosts.filter((e) => ++e.t < 18);
+      if (finish) {
+        if (++finish > 24)
+          for (let f of fighters) {
+            if (f.i !== winner && winner !== -1) {
+              if (f.hp) f.pose = "stun0";
+              else {
+                if (finish <= 69 && F(finish * 0.3) !== F((finish - 1) * 0.3)) physics(f);
+                else if (finish > 69) f.y = max(0, f.y - 6);
+                f.pose = f.y ? (f.vy > 0 ? "launch1" : "launch2") : finish < 80 ? "bounce" : "down";
+              }
+            } else if (finish > 65) {
+              f.y = max(0, f.y - 6);
+              f.pose = "win" + (f.b ? "H" : "R") + min(2, F((finish - 66) / 10));
+            }
+          }
+        if (finish > 132) {
+          if (max(...wins) >= 2) {
+            if (demo === "fight") start();
+            else state = "end";
+          } else {
+            roundNo++;
+            newRound();
+          }
+        }
+        return;
+      }
+      if (stop) {
+        stop--;
+        return;
+      }
+      if (field && field.age < 30) {
+        field.age++;
+        return;
+      }
+      sim++;
+      time--;
+      let [a, b] = fighters,
+        inputs = [read(a, b), read(b, a)];
+      pressed = {};
+      if (neutral) {
+        neutral--;
+        if (neutral > 100 && neutral % 12 === 0) {
+          rumble(2, 6);
+          burst(cam + 320, 173, neutral % 24 ? cyan : red, 12);
+        }
+        if (neutral === 99) wave(cam + 320, 165, paper, 35, "barrier");
+      }
+      if (field) {
+        let { f, left } = field,
+          o = fighters[1 - f.i];
+        if (f.b && left % 24 === 0 && o.act !== "Domain") {
+          o.hp = max(0, o.hp - 22);
+          o.delay = 24;
+          o.white = clock;
+          o.stun = max(o.stun, 8);
+          o.act = "";
+          wave(o.x, 245 - o.y, paper, 12, "cut");
+          burst(o.x, 291, red, 8, "dust");
+          wave(o.x, 294, red, 120, "scar");
+        }
+      }
+      fighters.forEach((f, i) => control(f, fighters[1 - i], inputs[i]));
+      pending = [];
+      for (let f of fighters) if (!f.freeze) action(f, fighters[1 - f.i]);
+      updateShots();
+      const hits = pending;
+      pending = null;
+      const traded = new Set();
+      for (const hit of hits) if (resolveHit(...hit)) traded.add(hit[0]);
+      if (traded.size === 2) stop = 8;
+      if (field && field.age >= 30) {
+        const victim = fighters[1 - field.f.i];
+        if (victim.lock) victim.lock--;
+        if (!--field.left) field = null;
+      }
+      fighters.forEach(physics);
+      let gap = b.x - a.x;
+      if (abs(gap) < 48 && abs(a.y - b.y) < 76 && !a.down && !b.down) {
+        let h = ((48 - abs(gap)) / 2) * Math.sign(gap || 1);
+        a.x = clamp(a.x - h, 32, 928);
+        b.x = clamp(b.x + h, 32, 928);
+      }
+      if (abs(gap) > 520) {
+        let h = (abs(gap) - 520) * 0.5 * Math.sign(gap);
+        a.x += h;
+        b.x -= h;
+      }
+      cam += clamp((clamp((a.x + b.x) / 2 - 320, 0, 320) - cam) * 0.18, -9, 9);
+      for (let f of fighters) {
+        if (!f.freeze) f.age++;
+        f.pose = poseOf(f);
+      }
+      if (!a.hp || !b.hp || !time) {
+        finish = 1;
+        winner = a.hp === b.hp ? -1 : a.hp > b.hp ? 0 : 1;
+        if (winner >= 0) {
+          wins[winner]++;
+          const loser = fighters[1 - winner];
+          if (!loser.hp) {
+            loser.dx = -loser.d * 9;
+            loser.vy = 7;
+            loser.airVx = 0;
+          }
+        }
+        sound("ko");
+        rumble(6, 20);
+      }
+    }
+
+    // Effects are drawn in world coordinates except full-screen domain layers.
+    function bolt(c, x, y, r, a, n = 16) {
+      let p = [];
+      loop(n + 1, (i) => {
+        let t = a + (2 * PI * i) / n,
+          h = r * (0.85 + 0.19 * sin(19 * i + clock * 0.31));
+        p.push(x + h * cos(t), y + h * sin(t));
+      });
+      path(c, p, 1);
+    }
+    function orb(x, y, r, c) {
+      glow(c, x, y, r * 2.9, 0.99);
+      loop(18, (i) => {
+        const a = i * 2.4 + clock * 0.045;
+        rect(i % 3 ? c : paper, x + cos(a) * r * 1.36, y + sin(a) * r * 1.36, 3, 3);
+      });
+      oval(c, x, y, r);
+      oval("#160d48", x, y, r * 0.83);
+      oval(c, x, y, r * 0.74);
+      loop(8, (i) => {
+        let a = i * 2.4 + clock * 0.09;
+        oval(
+          i % 2 ? "#ffdaff" : paper,
+          x,
+          y,
+          r * (0.9 - i * 0.072),
+          r * (0.9 - i * 0.072),
+          2,
+          a,
+          a + 2.35,
+        );
+      });
+      bolt("#ffe6ff", x, y, r * 1.21, clock * 0.08, 24);
+      oval("#fff6ff", x, y, r * 0.37);
+      glow("#f6b9ff", x, y, r, 0.87);
+    }
+    function arrow(x, y, d, k) {
+      G.save();
+      G.translate(x, y);
+      G.scale(d * k, k);
+      glow("#f8390b", 0, 0, 76, 0.87);
+      loop(14, (i) => {
+        let h = sin(i * 19 + clock * 0.14) * 17,
+          a = -38 - ((i * 39 + clock * 3) % 80);
+        rect(i % 2 ? gold : red, a, h * 1.8, 6 + (i % 6), 3);
+        path(i % 3 ? "#ff5324" : "#ffbb21", [a, h * 1.6, -22, h, 22, 0, -30, h * 0.5]);
+      });
+      path("#ffbf36", [-65, -6, 1, -8, -9, -18, 34, 0, -9, 17, 0, 7, -65, 5]);
+      path("#fffbbe", [-83, 0, -5, -3, -3, -9, 27, 0, -3, 9, -5, 3]);
+      G.restore();
+    }
+    function shot(q) {
+      let { id, x, y, d, t } = q;
+      if (id === "Pull") {
+        let r = min(1, t / 6, (64 - t) / 10);
+        glow("#026bff", x, y, 90, 0.9);
+        loop(4, (j) => {
+          let p = [];
+          loop(35, (i) => {
+            let a = i * 0.12 + j * 1.57 + clock * 0.16,
+              h = (62 - i * 1.58) * r;
+            p.push(x + cos(a) * h, y + sin(a) * h * 0.85);
+          });
+          path(j % 2 ? cyan : "#267aff", p, j % 2 ? 2 : 5);
+        });
+        loop(32, (i) => {
+          let a = i * 4 + clock * 0.106,
+            h = (100 - ((clock * 2 + i * 17) % 95)) * r,
+            X = x + cos(a) * h,
+            Y = y + sin(a) * h;
+          path(i % 2 ? "#98b4d8" : "#4d77be", [X, Y, X - 4, Y - 4, X + 2, Y - 6]);
+        });
+        oval("#071759", x, y, 13 * r);
+        bolt(cyan, x, y, 15 * r, t);
+      }
+      if (id === "Eclipse") {
+        loop(16, (i) => {
+          let h = sin(i * 41 + clock * 0.13) * 27;
+          path(i % 4 ? "#962effac" : "#edbbff", [
+            x - d * min(144, t * 8) * (1 - i * 0.036),
+            y + h * 0.48,
+            x,
+            y + h * 1.1,
+            x,
+            y + h - 10,
+          ]);
+        });
+        loop(4, (i) => oval("#e291ffbb", x - d * i * 15, y, 16 - i * 2, 35 - i * 4, 2, 1, 5));
+        orb(x, y, 32, "#b03cff");
+      }
+      if (id === "Spear") arrow(x, y, d, 1);
+      if (id === "Push") {
+        glow("#ff1e39", x, y, 70);
+        loop(4, (i) => oval(i === 0 ? paper : "#ff4055", x - d * i * 11, y, 12, 34 - i * 5, 3));
+        orb(x, y, 17, "#ff254b");
+      }
+      if (id === "Shard") {
+        G.save();
+        G.translate(x, y);
+        G.scale(d, 1);
+        glow("#91ddff", 0, 0, 46, 0.42);
+        for (let i of [2, 1, 0]) {
+          let z = -i * 12;
+          path(i ? "#b4dfff85" : "#ffffff", [
+            z - 22,
+            -43,
+            z + 6,
+            -23,
+            z + 14,
+            0,
+            z + 5,
+            24,
+            z - 24,
+            41,
+            z - 4,
+            20,
+            z + 4,
+            -2,
+            z - 3,
+            -23,
+          ]);
+        }
+        G.restore();
+      }
+    }
+    function effect(e) {
+      let { x, y, c, type } = e,
+        f = e.t / e.life,
+        r = 1 - f;
+      G.save();
+      G.globalAlpha = min(1, r * 2);
+      if (type === "spark" || type === "dust")
+        path(c, [x, y, x - e.vx * 2 * r - 2, y - e.vy * 2 * r, x - e.vx * 2 * r, y - e.vy * 2 * r - 2]);
+      if (type === "ring" || type === "barrier")
+        oval(c, x, y, 10 + f * (type === "ring" ? 65 : 440), 10 + f * (type === "ring" ? 65 : 440), 2);
+      if (type === "star") {
+        glow(c, x, y, 45 * r);
+        loop(9, (i) => {
+          let a = i * 5.61,
+            l = (18 + sin(i * 52) * 15) * r;
+          path(i % 2 ? paper : c, [
+            x - 4 * r,
+            y - 4 * r,
+            x + l * sin(a),
+            y + l * cos(a),
+            x + 4 * r,
+            y + 4 * r,
+          ]);
+        });
+      }
+      if (type === "heal") {
+        y -= 80 * f;
+        rect(c, x - 3, y, 7, 1);
+        rect(c, x, y - 3, 1, 7);
+        glow(c, x, y, 14);
+      }
+      if (type === "stop") loop(3, (i) => oval(c, x, y, 6 + i * 4, 12 + i * 7 + f * 23, 1.5));
+      if (type === "fire") {
+        glow("#ff5f14", x, y, 111);
+        loop(15, (i) => {
+          let a = i * 2.4,
+            l = (42 + sin(i * 97) * 16) * f;
+          oval(i % 2 ? "#ff4a20" : "#ff9c0f", x + sin(a) * l, y + cos(a) * l - 21 * f, 25 * r);
+        });
+        oval("#fffad0", x, y, r * 34);
+      }
+      if (type === "cut" || type === "scar") {
+        let a = type === "scar" ? 0.1 : sin(x + e.life + e.y) * 1.35;
+        G.translate(x, y);
+        G.rotate(a);
+        path(type === "scar" ? ink : c, [-66, 0, 0, -3 * r, 68, 0, 0, 3 * r]);
+      }
+      if (type === "world") {
+        let offset = R(8 * r);
+        G.drawImage(C.canvas, 0, 0, 640, 252, cam + offset, 0, 640, 252);
+        G.drawImage(C.canvas, 0, 252, 640, 108, cam - offset, 252, 640, 108);
+        rect(red, 0, 245, 960, 14 * r);
+        rect(paper, 0, 249, 960, 6 * r);
+      }
+      G.restore();
+    }
+    const backgrounds = [];
+    function domainArt(b) {
+      if (!backgrounds[b]) {
+        const screen = G;
+        G = surface();
+        paintDomain(b);
+        const img = G.getImageData(0, 0, 640, 360);
+        for (let i = 0; i < img.data.length; i += 4) {
+          for (let j = i; j < i + 3; j++) img.data[j] = R(img.data[j] / 16) * 16;
+        }
+        G.putImageData(img, 0, 0);
+        backgrounds[b] = G.canvas;
+        G = screen;
+      }
+      G.drawImage(backgrounds[b], 0, 0);
+      loop(54, (i) => {
+        const x = (i * 137 + clock * (b ? -2 : 1) + 6400000) % 640,
+          y = (i * 89 + clock * (b ? 2 : 1)) % 300;
+        rect(i % 4 ? (b ? "#ff7359" : "#71cbff") : paper, x, y, b ? 6 : 2, 2);
+      });
+    }
+    function paintDomain(b) {
+      let c = b ? red : cyan;
+      rect(b ? "#250817" : "#040820", 0, 0, 640, 360);
+      glow(b ? "#d82116" : "#233aff", 320, 158, 249, 0.78);
+      if (!b) {
+        loop(214, (i) => {
+          let a = i * 67.35,
+            l = 10 + ((i * 71 + clock * 0.8) % 420);
+          path(
+            i % 4 ? "#70beff82" : paper,
+            [
+              320 + cos(a) * l,
+              153 + sin(a) * l * 0.72,
+              320 + cos(a) * l * 1.09,
+              153 + sin(a) * l * 0.785,
+            ],
+            1,
+          );
+        });
+        G.save();
+        G.translate(64, -3);
+        G.scale(0.8, 0.8);
+        // Layered corona and iris
+        for (let side of [1, -1])
+          for (let j = 0; j < 8; j++) {
+            let points = [];
+            for (let i = -215; i <= 215; i += 5) {
+              let a = i / 215,
+                h = (1 - a * a) * (61 + j * j * 0.49);
+              points.push(320 + i, 148 + side * (h + sin(i * 0.15 + j + clock * 0.05) * j * 0.54));
+            }
+            path(j ? "#619cff62" : "#bcffff", points, j ? 1 : 3);
+          }
+        let eye = [];
+        for (let d of [1, -1])
+          for (let i = -205; i <= 205; i += 5)
+            eye.push(320 + d * i, 148 + d * 60 * (1 - (i / 205) ** 2));
+        path("#274782", eye);
+        glow("#33aaff", 320, 148, 125, 0.8);
+        loop(90, (i) => {
+          let a = i * 0.73 + clock * 0.003,
+            h = 72 + (i % 6) * 7;
+          path(
+            "#51d9ff8a",
+            [320 + cos(a) * 62, 148 + sin(a) * 52, 320 + cos(a) * h, 148 + sin(a) * h * 0.66],
+            1,
+          );
+        });
+        oval("#05163d", 320, 148, 68);
+        oval(cyan, 320, 148, 68, 68, 2);
+        loop(100, (i) => {
+          let a = i * 2.4 + clock * 0.005,
+            h = 49 + sin(i * 17) * 14;
+          path(
+            "#5ac8ffad",
+            [320 + cos(a) * 36, 148 + sin(a) * 36, 320 + cos(a) * h, 148 + sin(a) * h],
+            1,
+          );
+        });
+        loop(4, (i) => bolt("#7cbfff7a", 320, 148, 77 + i * 6, clock * 0.01 + i * 3, 38));
+        loop(12, (i) =>
+          oval(
+            i % 2 ? cyan : ink,
+            320,
+            148,
+            68 - i * 3,
+            68 - i * 3,
+            2,
+            clock * 0.04 + i * 7,
+            clock * 0.04 + i * 7 + 4.8,
+          ),
+        );
+        oval("#020619", 320, 148, 36);
+        glow(cyan, 296, 119, 26);
+        oval(paper, 296, 119, 8);
+        G.restore();
+      } else {
+        oval("#ee5435", 320, 142, 94);
+        loop(65, (i) => {
+          let x = (i * 179) % 640,
+            y = 282 - ((clock * (1 + (i % 3)) * 0.34 + i * 37) % 236);
+          rect(i % 2 ? "#fa693b" : "#ffcb75", x, y, 1, 2 + (i % 3));
+        });
+        for (let d of [-1, 1]) {
+          let x = 320 + d * 208;
+          path("#190d1b", [x - 12, 286, x - 7, 118, x + 5, 107, x + 12, 286]);
+          path("#100d19", [x - 66, 94, x - 42, 99, x + 40, 99, x + 64, 94, x + 53, 107, x - 56, 107]);
+          rect("#1a0d15", x - 48, 122, 94, 6);
+          for (let p of [x - 32, x + 32]) {
+            rect("#38101a", p, 107, 2, 41);
+            glow("#ff4f27", p, 148, 26);
+            oval("#e94928", p, 149, 5, 9);
+            rect("#ffdd78", p - 1, 143, 2, 12);
+          }
+        }
+        loop(3, (i) => {
+          let y = 114 + i * 48,
+            w = 82 + i * 44;
+          path("#160c19", [
+            320 - w,
+            y - 23,
+            320 - w * 0.68,
+            y - 13,
+            320,
+            y - 53,
+            320 + w * 0.68,
+            y - 13,
+            320 + w,
+            y - 23,
+            320 + w - 22,
+            y + 4,
+            320 - w + 22,
+            y + 4,
+          ]);
+          rect("#270c19", 320 - w * 0.58, y, w * 1.16, 53);
+          loop(7, (j) => rect("#a72921", 320 + (j - 3) * w * 0.16, y + 7, 4, 43));
+          for (let x = -w + 24; x < w - 16; x += 7) {
+            let r = abs(x) / w;
+            path("#742436", [320 + x, y - 48 + min(1, r * 1.6) * 39, 320 + x * 1.05, y], 1);
+          }
+          path(
+            "#ff7752",
+            [320 - w, y - 23, 320 - w + 22, y + 3, 320 + w - 22, y + 3, 320 + w, y - 23],
+            2,
+          );
+        });
+        path("#100c18", [263, 284, 264, 244, 293, 225, 320, 234, 347, 225, 376, 244, 378, 284]);
+        loop(13, (i) => {
+          let x = i * 8 + 267;
+          path("#edb387", [x, 248, x + 7, 248, x + 5, 257 + (i % 4) * 4]);
+          path("#d69574", [x, 284, x + 7, 284, x + 5, 274 - (i % 3) * 3]);
+        });
+        glow("#ff341f", 320, 260, 82);
+        loop(23, (i) => {
+          let x = (i * 79) % 640,
+            y = (i * 49 + clock * 4) % 330;
+          path("#ff8760a6", [x - 54, y - 25, x + 24, y + 12, x - 30, y - 12]);
+        });
+      }
+      rect("#080b18bb", 0, 286, 640, 74);
+      rect(c, 0, 299, 640, 1);
+    }
+    function drawFighter(f) {
+      let { x, y, d, b, act, t } = f,
+        c = accent[b],
+        Y = 300 - y;
+      if (stop && f.stun) x += [2, -2, 1, -1][stop % 4];
+      if (f.amp || f.lock || f.shield || act === "Heal") {
+        let col = f.amp ? red : act === "Heal" ? "#70ffb1" : cyan;
+        glow(col, x, Y - 57, 84, 0.37);
+        loop(16, (i) => {
+          let h = (i * 11 + clock * 2) % 112,
+            X = x + sin(i * 45 + clock * 0.05) * 26;
+          path(col + "bc", [X, Y - h, X - 3, Y - h + 9, X + 2, Y - h - 12]);
+        });
+      }
+      if (f.lock) loop(3, (i) => oval(cyan, x, Y - 30 - i * 27, 35, 6, 1));
+      let frame = bake(b, d, f.pose);
+      if (f.white === clock && !low) {
+        G.save();
+        G.filter = "brightness(0) invert(1)";
+        sprite(frame, x, Y);
+        G.restore();
+      } else sprite(frame, x, Y);
+      if (f.shield)
+        loop(3, (i) =>
+          oval(
+            cyan,
+            x + d * 22,
+            Y - 57,
+            7 + i * 4,
+            46 + i * 5,
+            1,
+            clock * 0.04 + i * 3,
+            clock * 0.04 + i * 3 + 4,
+          ),
+        );
+      if (!act || finish) return;
+      let { a } = params(b, act),
+        z = t - a,
+        h = Y - 62;
+      if (z === -1 && act === "Crack") {
+        G.save();
+        G.translate(x, h);
+        G.scale(d, 1);
+        path(b ? "#ff9769" : "#78dcff", [4, -47, 34, -39, 54, -22, 64, 2, 52, 5, 48, -15, 31, -35]);
+        path(paper, [14, -43, 34, -36, 53, -20, 56, -7, 49, -19, 31, -35]);
+        G.restore();
+      }
+      if (act === "Eclipse" && z < 0) orb(x + 34 * d, h, 5 + (t / a) * 20, "#b43cff");
+      if (act === "Spear" && z < 0) arrow(x + 40 * d, h, d, 0.2 + (t / a) * 0.62);
+      if (act === "Push" && z < 0) orb(x + 30 * d, h, 3 + t * 0.98, "#ff2b41");
+      if (act === "Pull" && z < 0) bolt(cyan, x + d * 29, h, t + 4, t * 0.2);
+      if (act === "Shard" && z < 0)
+        path(paper, [x - 16 * d, h - 32, x + 8 * d, h - 8, x + 14 * d, h + 15], 2);
+      if (act === "Sever" && t >= 10 && z < 0) {
+        if (t < 42) {
+          let c = t % 8 < 4 ? red : "#fa1632";
+          rect(c, 0, 252, 960, 2);
+          loop(40, (i) => rect(c, i * 24, 247, 1, 11));
+        }
+      }
+      if (act === "Crack" && z >= 0 && z <= 19)
+        loop(3, (i) => {
+          let a = sin(i * 4 + z * 0.25);
+          path(paper, [
+            x + d * 18,
+            h - a * 50,
+            x + d * 61,
+            h,
+            x + d * 99,
+            h + a * 44,
+            x + d * 52,
+            h - 3,
+          ]);
+        });
+      if (["L1", "L2", "L3", "H", "Air"].includes(act) && z >= -1 && z < 6) {
+        G.save();
+        const bone = act === "L3" && !b ? 5 : (act === "L1" && b) || (act === "L2" && !b) ? 7 : 9;
+        const [tipX, tipY] = frame.bones[bone][1];
+        G.translate(x, Y + R(tipY * 0.6 - 25));
+        G.scale(d, 1);
+        const progress = (z + 1) / 7;
+        if (act === "L1") {
+          const tip = R(tipX + 18 + progress * 20);
+          rect(c, tip - 28, -8, 28, 3);
+          rect(paper, tip - 17, -8, 21, 1);
+        } else {
+          const [radius, thickness, start, end, offset] = {
+            L2: [55, 6, 1, -0.85, -4],
+            L3: [63, 8, 1.18, -0.55, 6],
+            H: [70, 12, -1.35, 0.73, 1],
+            Air: [58, 7, -0.5, 1.35, 8],
+          }[act];
+          const origin = start + (end - start) * progress * 0.45;
+          for (let j = 0; j < 60; j++) {
+            const a = origin + ((end - start) * j) / 108,
+              w = 1 + F((thickness * j) / 60);
+            const px = R(clamp(tipX - 34, 0, 18) + radius * cos(a)),
+              py = R(offset + radius * sin(a));
+            rect(c, px - w / 2, py - w / 2, w, w);
+            if (j > 15) rect(paper, px, py, 2, 2);
+          }
+        }
+        G.restore();
+      }
+    }
+    function battle() {
+      if (!field || field.f.b || field.age < 30 || field.left <= 20) city();
+      if (field) {
+        const { age, left, x } = field,
+          cx = R(x - cam),
+          b = field.f.b;
+        const fade = min(1, left / (b ? 24 : 20));
+        G.save();
+        if (b) {
+          const open = min(1, age / 28) * fade;
+          G.globalAlpha = 0.78 * open;
+          G.translate(0, R(90 * (1 - open)));
+          domainArt(1);
+          G.restore();
+          for (const sign of [-1, 1])
+            loop(F(open * 48), (i) => {
+              const x = cx + sign * i * 14;
+              rect(i % 3 ? red : paper, x, 299 - ((i * 7) % 5), 15, 2);
+              if (i % 4 === 0) rect(red, x, 290, 2, 10);
+            });
+        } else {
+          if (age <= 6) {
+            rect("#020411", 0, 0, 640, 360);
+            rect(paper, cx - age * 105, 213, age * 210, 2);
+          } else {
+            const radius = min(720, (age - 6) * 30);
+            if (age < 30) {
+              G.beginPath();
+              G.arc(cx, 213, radius, 0, 2 * PI);
+              G.clip();
+            } else if (fade < 1) {
+              G.beginPath();
+              for (let i = 0; i < 240; i++) {
+                const x = (i % 20) * 32,
+                  y = F(i / 20) * 32,
+                  k = clamp(fade * 2 - ((i * 73) % 239) / 239, 0, 1) * 32;
+                G.moveTo(x, y);
+                G.lineTo(x + k, y);
+                G.lineTo(x + 32, y + k);
+                G.lineTo(x + 32 - k, y + k);
+                G.closePath();
+              }
+              G.clip();
+              G.globalAlpha = fade;
+            }
+            domainArt(0);
+            if (age < 30) {
+              oval("#248eff", cx, 213, radius - 3, radius - 3, 6);
+              oval(paper, cx, 213, radius - 8, radius - 8, 3);
+            }
+          }
+          G.restore();
+        }
+      }
+      if (neutral) {
+        let mid = 320 + sin(clock * 0.12) * 19;
+        for (let i of [0, 1]) {
+          clip(i ? mid : 0, 0, i ? 640 - mid : mid, 360);
+          G.globalAlpha = min(1, neutral / 100);
+          domainArt(fighters[0].x < fighters[1].x ? fighters[i].b : fighters[1 - i].b);
+          G.restore();
+        }
+        path(paper, [mid, 62, mid - 8, 115, mid + 5, 148, mid - 6, 224, mid + 8, 360], 3);
+        glow(gold, mid, 180, 110);
+        loop(30, (i) => {
+          let y = 75 + ((i * 37 + clock * 4) % 280),
+            dx = sin(i * 28 + clock * 0.03) * (10 + (i % 7) * 5);
+          path(i % 2 ? cyan : red, [mid, y, mid + dx, y - 12, mid + dx * 0.6, y - 5]);
+        });
+      }
+      if (neutral) rect("#06091b73", 0, 180, 640, 120);
+      let purple = projectiles.find((q) => q.id === "Eclipse");
+      if (purple) distort(purple.x, purple.y);
+      let casting = fighters.find((f) => f.act === "Domain" || f.act === "Sever");
+      if (casting) rect("#08091c77", 0, 0, 640, 360);
+      if (finish) rect("#04061599", 0, 0, 640, 360);
+      let s = shake ? power * (shake / shakeMax) ** 2 * (low ? 0.4 : 1) : 0;
+      G.save();
+      G.translate(-R(cam) + R(s * cos(shake * 2.4)), R(s * sin(shake * 2.4)));
+      for (let f of fighters) oval("#040612aa", f.x, 300, max(10, 25 - f.y * 0.15), 4);
+      for (const f of fighters) if (!f.y) rect("#030817ca", f.x - 21, 299, 42, 2);
+      for (let a of ghosts) {
+        G.globalAlpha = 0.54 - a.t * 0.029;
+        sprite(bake(a.b, a.d, a.pose), a.x, 300 - a.y);
+      }
+      G.globalAlpha = 1;
+      for (let f of fighters) if (!f.act) drawFighter(f);
+      for (let f of fighters) if (f.act) drawFighter(f);
+      projectiles.forEach(shot);
+      effects.forEach(effect);
+      G.restore();
+      reflect();
+      if (flash > 0) rect(low ? "#ffffff18" : "#ffffff58", 0, 0, 640, 360);
+      if (casting && !finish) {
+        let f = casting;
+        if (f.act === "Domain" && f.t < 24) {
+          let face = bake(f.b, f.d, "idle0", 3);
+          clip(0, 66, 640, 83);
+          rect("#080919e6", 0, 66, 640, 83);
+          glow(accent[f.b], 255, 105, 135);
+          sprite(face, 234, 73 - face.y);
+          rect(accent[f.b], 0, 148, 640, 1);
+          G.restore();
+          label("领 域 展 开", 378, 91, 11, gold);
+          label(skills[f.b][6][0], 378, 119, 23);
+        }
+        if (f.act === "Sever" && f.t < 46) label("咏 唱    /    空 间 斩", 320, 112, 18, red);
+      }
+      hud();
+    }
+
+    function banner(s, size, color = paper) {
+      U.save();
+      U.translate(320, 159);
+      U.transform(1, 0, -0.09, 1, 0, 0);
+      U.font = "900 " + size + "px " + font;
+      U.textAlign = "center";
+      U.textBaseline = "middle";
+      U.lineWidth = 6;
+      U.strokeStyle = ink;
+      U.strokeText(s, 0, 0);
+      label(s, 2, 3, size, "#913447");
+      label(s, 0, 0, size, color);
+      U.restore();
+    }
+    function hud() {
+      for (let f of fighters) {
+        let { i, b, hp, mp } = f,
+          c = accent[b],
+          x = i ? 596 : 10,
+          d = i ? -1 : 1;
+        panel(x, 9, 34, 36, "#162438", c);
+        clip(x + 1, 10, 32, 34);
+        let a = bake(b, d, "idle0", 1);
+        sprite(a, x + 17 - d * 2, 10 - a.y, 1);
+        G.restore();
+        label(
+          (i && !mode ? "CPU" : i + 1 + "P") + "   /   " + names[b],
+          i ? 591 : 49,
+          13,
+          11,
+          paper,
+          i ? "right" : "left",
+        );
+        label(Math.ceil(hp) + " / 1000", i ? 355 : 285, 14, 8, paper, i ? "left" : "right");
+        panel(i ? 354 : 48, 22, 238, 13, ink, "#908d8a", 3);
+        let h = i ? 589 : 51,
+          w = (232 * d * hp) / 1000;
+        rect("#e9d5ae", h, 25, (d * 232 * f.trail) / 1000, 7);
+        rect(hp > 500 ? "#76d5b1" : hp > 250 ? "#e5a952" : "#eb4954", h, 25, w, 7);
+        rect("#ffffff99", h, 25, w, 1);
+        rect("#130e2459", h, 30, w, 2);
+        loop(3, (j) => rect("#16192b8a", h + 58 * d * (j + 1), 25, 1, 7));
+        rect("#070e23", h, 34, d * 232, 2);
+        rect(f.guardHP < 25 ? red : gold, h, 34, d * 2.32 * f.guardHP, 2);
+        rect(ink, h, 38, d * 156, 8);
+        rect(c, h, 39, d * 1.55 * mp, 6);
+        rect("#ffffff88", h, 39, d * 1.55 * mp, 1);
+        loop(3, (j) => rect(ink, h + 39 * d * (j + 1), 38, 1, 9));
+        label(F(mp) + "", h + 168 * d, 41, 8, c);
+        loop(2, (j) => {
+          let X = h + d * (205 + j * 17);
+          path(wins[i] > j ? gold : "#606883", [X, 37, X + 5, 42, X, 47, X - 5, 42]);
+          if (wins[i] <= j) rect(ink, X - 2, 40, 4, 4);
+        });
+        if (f.ct && f.combo > 1) label(f.combo + "  连击", i ? 548 : 92, 84, 19, gold);
+        if (f.amp || f.shield || f.lock || f.act === "Heal") {
+          let s = f.amp ? "领域展延" : f.lock ? "信息过载" : f.shield ? "不可侵" : "反转术式";
+          label(s, h + 30 * d, 55, 10, c);
+        }
+      }
+      panel(294, 9, 52, 36, "#0d1526", gold);
+      label(Math.ceil(time / 60) + "", 320, 24, 23, time < 600 ? red : paper);
+      label("ROUND  " + roundNo, 320, 53, 8, gold);
+      if (!coarse) button("Ⅱ", 604, 51, 25, 18, pause);
+      if (neutral || field) panel(226, 68, 188, 29, "#040818cb", "#71655c", 6);
+      if (neutral) label("领域对撞  /  中和", 320, 84, 16, gold);
+      else if (field)
+        label(
+          skills[field.f.b][6][0] + "   " + Math.ceil(field.left / 60) + "s",
+          320,
+          80,
+          13,
+          accent[field.f.b],
+        );
+      else if (noticeTime > 0) label(notice, 320, 79, 11, gold);
+      if (intro || finish > 24) {
+        let t = intro ? 90 - intro : finish - 24;
+        if (intro) {
+          let offset = max(0, 14 - t) * 48 + max(0, t - 75) * 48;
+          path("#060c1bd9", [0 - offset, 120, 675 - offset, 111, 640 - offset, 193, -35 - offset, 204]);
+          if (t >= 14 && t < 80) {
+            banner(t < 58 ? "ROUND  " + roundNo : "开 战", t < 58 ? 42 : 50);
+            rect(gold, 230, 194, 180, 1);
+          }
+        } else if (finish < 72)
+          banner(
+            winner < 0 ? "平 局" : !time ? "时 尽" : "KO",
+            min(116, 84 + max(0, 33 - finish) * 5),
+            gold,
+          );
+        else banner(winner < 0 ? "平 局" : names[fighters[winner].b] + "   胜", 35);
+      }
+      if (state === "end") {
+        button("再战  ENTER", 215, 217, 102, 25, start, true);
+        button("返回选人", 324, 217, 102, 25, menu);
+      }
+    }
+    let helpPlayer = 0;
+    function modal() {
+      buttons = [];
+      U.clearRect(0, 0, 640, 360);
+      rect("#030614c5", 0, 0, 640, 360);
+      if (overlay === "help") {
+        panel(33, 19, 574, 322, "#0b1222", gold);
+        label("操 作 表", 320, 39, 16, gold);
+        button("×", coarse ? 550 : 572, 22, coarse ? 46 : 25, coarse ? 41 : 19, pause);
+        if (coarse)
+          button(
+            helpPlayer ? "查看 1P" : "查看 2P",
+            45,
+            22,
+            110,
+            41,
+            () => (helpPlayer = 1 - helpPlayer),
+          );
+        for (let i = 0; i < 2; i++) {
+          if (coarse && i !== helpPlayer) continue;
+          let b = i ? 1 - side : side,
+            x = coarse ? 55 : 45 + i * 280,
+            c = accent[b];
+          label(i + 1 + "P    /    " + names[b], x + 130, 62, 12, c);
+          table(b, i).forEach(([key, name, s], j) => {
+            let y = 84 + j * 19;
+            if (coarse) {
+              label(key, x + 55, y, 13, c);
+              label(name, x + 120, y, 13, paper, "left");
+              if (s) label(s, x + 241, y, 13, muted, "left");
+              return;
+            }
+            panel(x, y - 8, 71, 16, "#1a273d", "#3e546d", 3);
+            label(key, x + 35, y - 1, 9, c);
+            label(name, x + 80, y - 1, 9, paper, "left");
+            if (s) label(s, x + 135, y - 1, 7.5, muted, "left");
+          });
+        }
+        label(
+          "前后以面朝方向为准    ·    术键上滑放招，亦可空中发动    ·    领域消耗 75，空间斩消耗 100",
+          320,
+          299,
+          9,
+          gold,
+        );
+        label("P / Esc 暂停    ·    H 操作表    ·    双方展开领域时必中中和 3 秒", 320, 319, 9, muted);
+      } else {
+        panel(211, 50, 218, 260, "#0b1222", gold);
+        if (!coarse) label("暂 停", 320, 74, 18, gold);
+        [
+          "继续   P",
+          "操作表   H",
+          "减少闪光   " + (low ? "开" : "关"),
+          "音效   " + (mute ? "关" : "开"),
+          finish ? "本局已结束" : "重开本局   R",
+          "返回选人",
+        ].forEach((s, i) =>
+          button(
+            s,
+            234,
+            coarse ? 58 + i * 42 : 96 + i * 34,
+            172,
+            coarse ? 41 : 27,
+            [pause, () => (overlay = "help"), () => (low = !low), toggleSound, retry, menu][i],
+            !i,
+          ),
+        );
+      }
+    }
+    let gallery = new URLSearchParams(location.search).has("gallery"),
+      gi = 0,
+      frameId = 0,
+      zoom = 1,
+      filter = 0,
+      debug = 0;
+    function inspect() {
+      rect("#28394f", 0, 0, 640, 360);
+      let groups = {
+        idle: 4,
+        run: 8,
+        walkB: 4,
+        crouch: 3,
+        guard: 2,
+        launch: 3,
+        getup: 3,
+        stun: 2,
+        hitHigh: 2,
+        hitLow: 2,
+        winR: 3,
+        winH: 3,
+      };
+      let keys = [
+          ...Object.keys(groups),
+          "jumpSquat",
+          "jumpRise0",
+          "jumpRise1",
+          "jumpApex",
+          "jumpFall0",
+          "jumpFall1",
+          "land",
+          "guardHit",
+          "wallHit",
+          "bounce",
+          "down",
+          "rWard",
+          ...Object.keys(anim[side]),
+        ],
+        key = keys[gi % keys.length],
+        frames =
+          anim[side][key] ||
+          (groups[key] ? Array.from({ length: groups[key] }, (_, i) => key + i) : [key]),
+        name = frames[frameId % frames.length],
+        f = bake(side, 1, name);
+      let z = zoom,
+        y = 179 + z * 50;
+      G.save();
+      G.filter = ["none", "brightness(0)", "grayscale(1)"][filter];
+      sprite(f, 320, y, z);
+      G.restore();
+      if (debug === 1)
+        for (let [p, q] of f.bones)
+          path(red, [320 + p[0] * z, y + p[1] * z, 320 + q[0] * z, y + q[1] * z], 1);
+      if (debug === 2) {
+        rect("#55feff42", 320 - z * 16, y - z * 100, 32 * z, 100 * z);
+        if (moves[key]?.[4]) rect("#ff454570", 320, y - 86 * z, moves[key][4] * z, 62 * z);
+      }
+      label(name + "   " + (1 + (frameId % frames.length)) + " / " + frames.length, 320, 29, 14);
+      ["角色", "动作", "下一帧", "缩放", "剪影 / 灰度", "骨骼 / 判定"].forEach((s, i) =>
+        button(
+          s,
+          20 + i * 101,
+          323,
+          94,
+          25,
+          [
+            () => (side = 1 - side),
+            () => {
+              gi++;
+              frameId = 0;
+            },
+            () => frameId++,
+            () => (zoom = 5 - zoom),
+            () => (filter = (filter + 1) % 3),
+            () => (debug = (debug + 1) % 3),
+          ][i],
+        ),
+      );
+    }
+    function draw() {
+      buttons = [];
+      G = C;
+      U.clearRect(0, 0, 640, 360);
+      if (gallery) inspect();
+      else if (state === "select") select();
+      else battle();
+      if (overlay) modal();
+      document.body.classList.toggle("play", !overlay && state === "fight");
+    }
+    let prev = performance.now(),
+      acc = 0;
+    function frame(now) {
+      acc += min(120, now - prev);
+      prev = now;
+      while (acc >= 1000 / 60) {
+        tick();
+        acc -= 1000 / 60;
+      }
+      draw();
+      requestAnimationFrame(frame);
+    }
+    if (demo === "fight" || demo === "skill") start();
+    draw();
+    requestAnimationFrame(frame);
+    requestAnimationFrame(warm);
+  </script>
+</html>
