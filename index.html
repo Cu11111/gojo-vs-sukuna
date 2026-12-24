@@ -1774,6 +1774,9 @@
       }
     };
     window.oncontextmenu = (e) => e.preventDefault();
+    document.addEventListener("selectstart", (e) => e.preventDefault());
+    document.addEventListener("dragstart", (e) => e.preventDefault());
+    document.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
     window.addEventListener("pointerup", soundInit);
     for (let group of [
       [null, 2, null, 0, 3, 1],
