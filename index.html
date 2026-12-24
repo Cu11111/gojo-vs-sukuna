@@ -41,20 +41,6 @@
     #ui {
       image-rendering: auto;
     }
-    aside {
-      display: none;
-      position: fixed;
-      bottom: max(6px, env(safe-area-inset-bottom));
-      justify-content: space-between;
-      left: max(6px, env(safe-area-inset-left));
-      right: max(6px, env(safe-area-inset-right));
-      pointer-events: none;
-    }
-    section {
-      display: grid;
-      grid-template-columns: repeat(3, min(13vw, 51px, 15dvh));
-      gap: 5px;
-    }
     button {
       aspect-ratio: 1;
       border: 1px solid #b9eeff;
@@ -64,13 +50,6 @@
       border-radius: 50%;
       pointer-events: auto;
       opacity: 0.65;
-    }
-    button.on {
-      background: #1386ab;
-      opacity: 1;
-    }
-    small {
-      display: none;
     }
     #fsBtn {
       position: fixed;
@@ -102,48 +81,733 @@
       line-height: 1.6;
       text-align: center;
     }
+    #touch,
+    :is(#callout, .outgoing),
+    .combo {
+      --rim: 98, 238, 255;
+      --tint: 14, 40, 66;
+      --hot: 190, 248, 255;
+      --full: 245, 206, 131;
+      --t-up: 160ms;
+      --ease-out: cubic-bezier(0.2, 1.4, 0.4, 1);
+    }
+    [data-side="red"] {
+      --rim: 255, 103, 90 !important;
+      --tint: 62, 16, 22 !important;
+      --hot: 255, 206, 188 !important;
+    }
+
+    /* 布局变量放 :root，字幕与触控层共用 */
+    html.mobile {
+      --u: clamp(1px, calc(100dvh / 390), 1.15px);
+      --dir: calc(var(--u) * 78);
+      --pad-l: max(16px, env(safe-area-inset-left, 0px));
+      --pad-r: max(16px, env(safe-area-inset-right, 0px));
+      --pad-b: max(12px, env(safe-area-inset-bottom, 0px));
+      --act-w: calc(var(--u) * 212);
+      --act-h: calc(var(--u) * 217);
+      --glass-a: 0.3;
+    }
+    #touch {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      pointer-events: none;
+      visibility: hidden;
+    }
+    .tc-zone {
+      position: absolute;
+      bottom: var(--pad-b);
+      pointer-events: auto;
+    }
+    .tc-dir {
+      left: var(--pad-l);
+      width: calc(var(--dir) * 2 + 10px);
+      height: calc(var(--u) * 92 + 16px + var(--dir));
+    }
+    .tc-act {
+      right: var(--pad-r);
+      width: var(--act-w);
+      height: var(--act-h);
+    }
+    .tc-zone[data-dodge="1"] {
+      --glass-a: 0.14;
+    }
+    .tc-zone::before {
+      content: "";
+      position: absolute;
+      inset: -12px;
+    } /* 起手外扩 */
+
+    [data-slot="light"] {
+      --d: calc(var(--u) * 84);
+      --cx: 42;
+      --cy: 42;
+    }
+    [data-slot="heavy"] {
+      --d: calc(var(--u) * 78);
+      --cx: 133;
+      --cy: 39;
+    }
+    [data-slot="skill"] {
+      --d: calc(var(--u) * 68);
+      --cx: 38;
+      --cy: 128;
+    }
+    [data-slot="dash"] {
+      --d: calc(var(--u) * 60);
+      --cx: 112;
+      --cy: 116;
+    }
+    [data-slot="aux"] {
+      --d: calc(var(--u) * 60);
+      --cx: 182;
+      --cy: 104;
+    }
+    [data-slot="domain"] {
+      --d: calc(var(--u) * 60);
+      --cx: 86;
+      --cy: 187;
+    }
+
+    :is(#callout, .outgoing) {
+      position: fixed;
+      z-index: 20;
+      pointer-events: none;
+      text-align: center;
+      left: calc(var(--pad-l) + var(--dir) * 2 + 22px);
+      right: calc(var(--pad-r) + var(--act-w) + 12px);
+      bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    }
+
+    @media all {
+      html.mobile body.play #touch {
+        visibility: visible;
+      }
+      html.mobile body.play #fsBtn {
+        display: none;
+      }
+    }
+    @media (orientation: portrait) {
+      html.mobile {
+        --u: clamp(1px, calc(100vw / 390), 1.15px);
+        --dir: clamp(64px, calc((100vw - 50px - var(--u) * 181) / 2), 84px);
+        --pad-l: max(12px, env(safe-area-inset-left, 0px));
+        --pad-r: max(12px, env(safe-area-inset-right, 0px));
+        --pad-b: calc(
+          env(safe-area-inset-bottom, 0px) +
+            clamp(
+              12px,
+              calc((50dvh - env(safe-area-inset-bottom, 0px) - var(--u) * 240) * 0.35),
+              72px
+            )
+        );
+        --act-w: calc(var(--u) * 181);
+        --act-h: calc(var(--u) * 240);
+        --glass-a: 0.62;
+      }
+      html.mobile body {
+        align-items: start;
+      }
+      html.mobile main {
+        margin: calc(env(safe-area-inset-top, 0px) + 48px) 0 0;
+      } /* 替换原 margin-bottom:20vh */
+      :is(#callout, .outgoing) {
+        left: 12px;
+        right: 12px;
+        bottom: auto;
+        top: calc(env(safe-area-inset-top, 0px) + 56px + 56.25vw);
+      }
+      [data-slot="light"] {
+        --d: calc(var(--u) * 88);
+        --cx: 44;
+        --cy: 44;
+      }
+      [data-slot="heavy"] {
+        --d: calc(var(--u) * 80);
+        --cx: 139;
+        --cy: 42;
+      }
+      [data-slot="skill"] {
+        --d: calc(var(--u) * 70);
+        --cx: 40;
+        --cy: 140;
+      }
+      [data-slot="dash"] {
+        --d: calc(var(--u) * 62);
+        --cx: 119;
+        --cy: 126;
+      }
+      [data-slot="aux"] {
+        --d: calc(var(--u) * 62);
+        --cx: 150;
+        --cy: 198;
+      }
+      [data-slot="domain"] {
+        --d: calc(var(--u) * 62);
+        --cx: 74;
+        --cy: 209;
+      }
+    }
+    .tc-btn {
+      all: unset;
+      position: absolute;
+      box-sizing: border-box;
+      width: var(--d);
+      height: var(--d);
+      right: calc(var(--cx) * var(--u) - var(--d) / 2);
+      bottom: calc(var(--cy) * var(--u) - var(--d) / 2);
+      pointer-events: none; /* 由簇容器判定 */
+    }
+    .tc-body {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      transition: transform var(--t-up) var(--ease-out);
+    }
+    .tc-btn,
+    .tc-face,
+    .tc-glow {
+      border-radius: 50%;
+    }
+    .tc-face {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 35% 25%, rgba(255, 255, 255, 0.2), transparent 46%),
+        rgba(var(--tint), var(--glass-a));
+      border: 1.5px solid rgba(var(--rim), 0.55);
+      box-shadow:
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.42),
+        /* 顶部高光 */ inset 0 -8px 14px rgba(0, 0, 0, 0.28),
+        /* 底部厚度 */ inset 0 0 0 4px rgba(var(--rim), 0.07); /* 内描边 */
+      -webkit-backdrop-filter: blur(6px) saturate(1.25);
+      backdrop-filter: blur(6px) saturate(1.25);
+      transition:
+        filter 160ms linear,
+        background-color 160ms linear;
+    }
+    @media (orientation: portrait) {
+      .tc-face {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+      }
+    }
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      #touch {
+        --glass-a: 0.46;
+      }
+    }
+    .tc-glow {
+      position: absolute;
+      inset: 0;
+      opacity: 0.38;
+      pointer-events: none;
+      transition: opacity 140ms linear;
+      box-shadow:
+        0 0 6px 0 rgba(var(--rim), 0.55),
+        0 0 16px 2px rgba(var(--rim), 0.3),
+        0 0 34px 6px rgba(var(--rim), 0.16);
+    }
+    .tc-cd,
+    .tc-charge {
+      position: absolute;
+      inset: -3px;
+      border-radius: 50%;
+      pointer-events: none;
+      --w: 4px;
+      -webkit-mask: radial-gradient(
+        farthest-side,
+        transparent calc(100% - var(--w)),
+        #000 calc(100% - var(--w) + 0.5px)
+      );
+      mask: radial-gradient(
+        farthest-side,
+        transparent calc(100% - var(--w)),
+        #000 calc(100% - var(--w) + 0.5px)
+      );
+    }
+    /* --cd：剩余比例，1 = 刚进入，0 = 就绪；亮弧随恢复增长 */
+    .tc-cd {
+      opacity: 0;
+      background: conic-gradient(
+        from 0deg,
+        rgba(var(--rim), 0.95) calc((1 - var(--cd, 0)) * 360deg),
+        rgba(255, 255, 255, 0.12) 0
+      );
+    }
+    /* 细刻度：24 格，每格 15°，刻线 2° */
+    .tc-ticks {
+      position: absolute;
+      inset: 4px;
+      border-radius: 50%;
+      pointer-events: none;
+      opacity: 0.34;
+      background: repeating-conic-gradient(
+        from -1deg,
+        rgba(var(--rim), 0.9) 0 2deg,
+        transparent 2deg 15deg
+      );
+      -webkit-mask: radial-gradient(
+        farthest-side,
+        transparent calc(100% - 3px),
+        #000 calc(100% - 2.5px)
+      );
+      mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+    }
+    /* 冷却扫光：暗扇形盖住未恢复部分 */
+    .tc-sweep {
+      position: absolute;
+      inset: 2px;
+      border-radius: 50%;
+      opacity: 0;
+      background: conic-gradient(
+        from 0deg,
+        transparent calc((1 - var(--cd, 0)) * 360deg),
+        rgba(4, 8, 18, 0.58) 0
+      );
+    }
+    .is-cd .tc-cd,
+    .is-cd .tc-sweep {
+      opacity: 1;
+    }
+    .is-down .tc-body {
+      transform: scale(0.91);
+      transition: transform 60ms ease-out;
+    }
+    .is-down .tc-glow {
+      opacity: 1;
+      animation: tc-spread 180ms ease-out both;
+    }
+    .is-cd .tc-face {
+      filter: saturate(0.25) brightness(0.72);
+    }
+    .is-off .tc-face {
+      filter: grayscale(0.9) brightness(0.55);
+    }
+    .is-off .tc-glow,
+    .is-off .tc-ticks {
+      opacity: 0;
+    }
+    .is-deny .tc-body {
+      animation: tc-deny 240ms linear;
+    }
+    .is-deny .tc-face {
+      border-color: #ffb14a;
+    }
+    .is-ready .tc-flash {
+      animation: tc-flash 280ms ease-out;
+    }
+    .tc-flash {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      opacity: 0;
+      background: radial-gradient(
+        circle,
+        rgba(255, 255, 255, 0.9),
+        rgba(var(--rim), 0.5) 60%,
+        transparent 72%
+      );
+    }
+    @keyframes tc-spread {
+      from {
+        transform: scale(1);
+      }
+      to {
+        transform: scale(1.18);
+      }
+    }
+    @keyframes tc-deny {
+      0%,
+      100% {
+        transform: translateX(0);
+      }
+      15% {
+        transform: translateX(-5px);
+      }
+      35% {
+        transform: translateX(5px);
+      }
+      55% {
+        transform: translateX(-4px);
+      }
+      75% {
+        transform: translateX(3px);
+      }
+      90% {
+        transform: translateX(-1px);
+      }
+    }
+    @keyframes tc-flash {
+      0% {
+        opacity: 0;
+        transform: scale(0.9);
+      }
+      25% {
+        opacity: 0.75;
+      }
+      100% {
+        opacity: 0;
+        transform: scale(1.28);
+      }
+    }
+    .tc-charge {
+      inset: -9px;
+      --w: 6px;
+      opacity: 0;
+      background: conic-gradient(
+        from 0deg,
+        rgba(var(--ring, var(--rim)), var(--ring-a, 0.55)) calc(var(--ch, 0) * 360deg),
+        rgba(255, 255, 255, 0.14) 0
+      );
+    }
+    .is-charging .tc-charge {
+      opacity: 1;
+    }
+    .is-c1 .tc-charge {
+      --ring-a: 1;
+    }
+    .is-c2 .tc-charge {
+      --ring: var(--full);
+      --ring-a: 1;
+      --w: 7px;
+    }
+    .tc-c1mark {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 3px;
+      height: 6px;
+      margin: -3px 0 0 -1.5px;
+      background: #fff;
+      opacity: 0;
+      transform: rotate(122deg) translateY(calc(var(--d) / -2 - 6px));
+    }
+    .is-charging .tc-c1mark {
+      opacity: 0.9;
+    }
+    .is-c2 .tc-glow {
+      animation: tc-pulse 640ms ease-in-out infinite alternate;
+      opacity: 1;
+    }
+    @keyframes tc-pulse {
+      from {
+        transform: scale(1);
+        box-shadow: 0 0 14px 2px rgba(var(--full), 0.55);
+      }
+      to {
+        transform: scale(1.06);
+        box-shadow: 0 0 30px 6px rgba(var(--full), 0.85);
+      }
+    }
+    #touch,
+    #touch * {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #fsBtn {
+      z-index: 45;
+    }
+    #fsTip {
+      z-index: 50;
+    }
     #pauseTouch {
       display: none;
       position: fixed;
-      top: max(5px, env(safe-area-inset-top));
+      z-index: 40;
+      top: max(6px, env(safe-area-inset-top));
       right: max(6px, env(safe-area-inset-right));
-      width: 46px;
-      height: 46px;
+      width: 36px;
+      height: 36px;
     }
-    @media (pointer: coarse) {
-      body.play #pauseTouch {
-        display: block;
-      }
-      section:first-child {
-        pointer-events: auto;
-      }
-      body.play aside {
-        display: flex;
-      }
-      body.play button {
-        opacity: 0.52;
-      }
-      body.play button.on {
-        opacity: 0.95;
+    #pauseTouch:before {
+      content: "";
+      position: absolute;
+      inset: -6px;
+    }
+    .mobile .play #pauseTouch {
+      display: block;
+    }
+    #voice {
+      position: fixed;
+      right: max(8px, env(safe-area-inset-right));
+      bottom: max(6px, env(safe-area-inset-bottom));
+      border-radius: 18px;
+      aspect-ratio: auto;
+      padding: 7px 12px;
+      font-size: 12px;
+      opacity: 1;
+    }
+    [hidden],
+    body.play #voice {
+      display: none !important;
+    }
+    .tc-btn {
+      color: #fff5dd;
+      font: 800 16px sans-serif;
+      text-shadow:
+        0 1px 2px #000c,
+        0 0 3px #000a,
+        0 0 8px rgba(var(--rim), 0.55);
+      z-index: 2;
+    }
+    .tc-body {
+      display: grid;
+      place-items: center;
+    }
+    .tc-dir .tc-btn {
+      --d: var(--dir);
+      bottom: calc(46 * var(--u) + 8px);
+      left: 0;
+    }
+    .tc-dir [data-slot="right"] {
+      left: auto;
+      right: 0;
+    }
+    .tc-dir [data-slot="up"],
+    .tc-dir [data-slot="down"] {
+      width: calc(var(--dir) * 1.35);
+      height: calc(var(--u) * 46);
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 0;
+      border-radius: 14px 14px 28px 28px;
+      font: 700 14px sans-serif;
+    }
+    .tc-dir [data-slot="up"] {
+      bottom: auto;
+      top: 0;
+      border-radius: 28px 28px 14px 14px;
+    }
+    .tc-dir i {
+      border-radius: inherit;
+    }
+    [data-slot="light"],
+    [data-slot="heavy"] {
+      font: 900 22px sans-serif;
+      z-index: 3;
+    }
+    [data-slot="skill"] {
+      font-size: 19px;
+      z-index: 4;
+    }
+    .tc-label,
+    .tc-sec,
+    .tc-cost,
+    .tc-badge {
+      position: absolute;
+      transition: opacity 160ms;
+    }
+    .tc-label {
+      font-weight: inherit;
+      opacity: 0.95;
+    }
+    [data-slot="left"] b,
+    [data-slot="right"] b {
+      width: 26px;
+      height: 30px;
+      background: #fff5dd;
+      clip-path: polygon(0 50%, 100% 0, 100% 100%);
+    }
+    [data-slot="right"] b {
+      transform: rotate(180deg);
+    }
+    .tc-badge,
+    .tc-cost {
+      font: 700 10px sans-serif;
+      color: #f5ce83;
+    }
+    .tc-badge {
+      bottom: calc(82% - 6px);
+    }
+    .tc-cost {
+      right: 15%;
+      bottom: 10%;
+      opacity: 0.7;
+      color: white;
+    }
+    .mp .tc-cost {
+      color: #ffb14a;
+    }
+    .tc-sec {
+      font: 800 calc(var(--d) * 0.34) sans-serif;
+      font-variant-numeric: tabular-nums;
+      top: 17%;
+    }
+    .number b {
+      font-size: 11px;
+      transform: translateY(11px);
+    }
+    .tc-act .tc-btn:nth-child(n + 3):not(.is-off, .is-down, .is-on) .tc-glow {
+      opacity: 0.5;
+    }
+    .tc-act .tc-btn:nth-child(-n + 2) .tc-cd {
+      --w: 5px;
+    }
+    .is-on .tc-glow {
+      opacity: 0.85;
+    }
+    .is-down .tc-face {
+      border-color: rgb(var(--hot));
+    }
+    [data-dodge="1"] b {
+      opacity: 0.75;
+    }
+    .is-cd b {
+      opacity: 0.55;
+    }
+    .is-off b {
+      opacity: 0.42;
+    }
+    .is-off .tc-body {
+      transform: none;
+    }
+    .is-cancel .tc-charge {
+      --ring: 160, 168, 180;
+    }
+    .is-c2 b {
+      color: #f5ce83;
+    }
+    [data-lite="1"] .tc-face {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    #touch[data-lite="1"] {
+      --glass-a: 0.46;
+    }
+    [data-reduce="1"] .tc-body,
+    [data-reduce="1"] .tc-glow {
+      animation: none;
+    }
+    [data-reduce="1"] .tc-flash {
+      filter: opacity(0.25);
+    }
+    .is-urgent em {
+      animation: blink 0.35s infinite alternate;
+    }
+    @keyframes blink {
+      to {
+        opacity: 0.3;
       }
     }
-    @media (pointer: coarse) and (orientation: portrait) {
-      main {
-        margin-bottom: 20vh;
+    :is(#callout, .outgoing) {
+      max-width: 420px;
+      margin: auto;
+      padding: 4px 0;
+      color: #fff5dd;
+      background: linear-gradient(90deg, transparent, rgba(6, 9, 17, 0.78) 14% 86%, transparent);
+      text-shadow: 0 1px 3px black;
+      opacity: 0;
+      transition: opacity 0.22s ease-in;
+    }
+    :is(#callout, .outgoing):before,
+    :is(#callout, .outgoing):after {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(var(--rim), 0.5), transparent);
+    }
+    :is(#callout, .outgoing):after {
+      top: auto;
+      bottom: 0;
+    }
+    :is(#callout, .outgoing) p {
+      margin: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font: 800 15px/19px sans-serif;
+    }
+    :is(#callout, .outgoing) p + p {
+      font: 500 12px/15px sans-serif;
+      color: #c9d3e2;
+    }
+    html:not(.mobile) :is(#callout, .outgoing) {
+      left: 12px;
+      right: 12px;
+      bottom: 8px;
+    }
+    .combo {
+      position: absolute;
+      top: 17.5%;
+      z-index: 25;
+      pointer-events: none;
+      font: 900 min(44px, calc(22px + var(--n) * 2px))/1 sans-serif;
+      text-shadow:
+        -1.5px 0 #0b1020,
+        1.5px 0 #0b1020,
+        0 -1.5px #0b1020,
+        0 1.5px #0b1020;
+      opacity: 0;
+      color: #fff5dd;
+      transition: opacity 0.2s;
+    }
+    .combo-p1 {
+      left: 2.5%;
+      transform-origin: left top;
+    }
+    .combo-p2 {
+      right: 2.5%;
+      text-align: right;
+      transform-origin: right top;
+    }
+    .combo span {
+      font-size: 0.45em;
+    }
+    .combo div {
+      font: 700 14px sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    @media (max-height: 349px) and (orientation: landscape) {
+      .mobile .combo-p2 {
+        right: calc(var(--act-w) + var(--pad-r) + 8px);
       }
-      small {
-        display: block;
+    }
+    @media (orientation: portrait) {
+      .mobile .play #touch:before {
+        content: "";
         position: absolute;
-        top: 6vh;
+        inset: 50% 0 0;
+        background: linear-gradient(#0a1120, #060911);
+        border-top: 1px solid #ffffff14;
+      }
+      .tc-act button {
+        font-size: 17px;
+      }
+      .tc-act [data-slot="light"],
+      .tc-act [data-slot="heavy"] {
+        font-size: 24px;
+      }
+      .tc-act [data-slot="skill"] {
+        font-size: 20px;
+      }
+      :is(#callout, .outgoing) p {
+        font: 800 17px/21px sans-serif;
+      }
+      :is(#callout, .outgoing) p + p {
+        font: 500 13px/16px sans-serif;
+      }
+      .combo {
+        font-size: min(34px, calc(19px + var(--n) * 1.5px));
+      }
+      .combo div {
+        font-size: 12px;
       }
     }
   </style>
   <main>
     <canvas width="640" height="360" id="stage"></canvas
     ><canvas width="1280" height="720" id="ui"></canvas>
+    <div class="combo combo-p1"></div><div class="combo combo-p2"></div>
   </main>
-  <small>横屏体验更佳 · 点击右上角暂停可返回</small>
-  <aside></aside>
+  <div id="callout" aria-live="polite"><p></p><p></p></div>
+  <div id="touch"><div class="tc-zone tc-dir"></div><div class="tc-zone tc-act"></div></div>
+  <button id="voice">合成语音 · 字幕 开</button>
   <button id="pauseTouch">Ⅱ</button>
   <button id="fsBtn">⛶ 全屏</button>
   <div id="fsTip"></div>
@@ -1191,14 +1855,14 @@
       [
         ["苍", "吸引敌人与碎石"],
         ["赫", "强力击退，撞墙追加伤害"],
-        ["瞬移", "后撤，下+术穿至背后"],
+        ["瞬移", "下穿背接轻，苍后按后+术合成茈"],
         ["茈", "蓄力贯穿，吞噬飞行道具"],
         ["不可侵", "按住持续耗能，停滞攻击"],
         ["反转术式", "站立恢复，可被打断"],
         ["无量空处", "领域必中，禁锢敌人 3 秒"],
       ],
       [
-        ["解", "快速远程斩击"],
+        ["解", "命中强化捌 3 秒，解或捌强化火矢"],
         ["捌", "近身连斩，敌人血越多越痛"],
         ["领域展延", "开关穿透近战，禁用斩击"],
         ["灶 · 火矢", "蓄力射出爆炸火箭"],
@@ -1364,7 +2028,7 @@
     function select() {
       city();
       rect("#060b19a8", 0, 0, 640, 360);
-      button("操作表  ?", 18, 12, 67, 20, () => (overlay = "help"));
+      button("操作表  ?", 100, 12, 67, 20, () => (overlay = "help"));
       button(mute ? "音效  关" : "音效  开", 555, 12, 67, 20, toggleSound);
       label("五条悟  vs  两面宿傩", 320, 17, 19);
       label("涩 谷 夜 战   /   S H I B U Y A", 320, 33, 8, gold);
@@ -1602,12 +2266,23 @@
       held = {};
       pressed = {};
       taps = {};
-      document.querySelectorAll("button").forEach((e) => (e.className = ""));
+      ptr.clear();
+      for (const f of fighters) {
+        f.hold = f.buf = f.blackHit = null;
+        f.lightAt = -Infinity;
+      }
+      for (const el of keysUI)
+        el.classList.remove("is-down", "is-charging", "is-c1", "is-c2", "is-cancel");
     }
     function menu() {
       overlay = "";
       state = "select";
+      silence();
       demo = "";
+      preview = 0;
+      coarse = deviceTouch;
+      document.documentElement.classList.toggle("mobile", coarse);
+      requestAnimationFrame(measure);
       document.body.className = "";
       resetInput();
     }
@@ -1631,7 +2306,10 @@
       document.body.className = "play";
       cam = 160;
       time = 3600;
-      intro = demo === "fight" || demo === "skill" ? 0 : 90;
+      silence();
+      intro = ["skill", "combo", "purple", "sever", "domain", "fight", "touch"].includes(demo)
+        ? 0
+        : 90;
       finish = stop = shake = neutral = preview = sim = flash = noticeTime = 0;
       effects = [];
       projectiles = [];
@@ -1647,7 +2325,13 @@
         d: i ? -1 : 1,
         hp: 1000,
         trail: 1000,
-        mp: demo === "skill" ? 100 : 60,
+        mp: ["skill", "combo", "purple", "sever", "domain"].includes(demo) ? 100 : 60,
+        total: 0,
+        boost: 0,
+        blue: 0,
+        cut: 0,
+        back: 0,
+        lightAt: -Infinity,
         act: "",
         t: 0,
         age: 0,
@@ -1677,6 +2361,30 @@
         block: 0,
         world: 0,
       }));
+      if (intro || demo === "touch")
+        say(
+          fighters.find((f) => !f.b),
+          "open",
+        );
+      if (demo === "combo") {
+        fighters[0].x = 450;
+        fighters[1].x = 504;
+        for (let i = 0; i < 120 && fighters[0].combo < 5; i++) tick();
+        preview = Infinity;
+      }
+      if (["purple", "sever", "domain"].includes(demo)) {
+        const [a, b] = fighters;
+        if (demo === "purple") {
+          cast(a, "Pull");
+          for (let i = 0; i < 16; i++) tick();
+          press("KeyA");
+          press("KeyL");
+          releaseSkill(0);
+          held.KeyA = held.KeyL = false;
+        } else cast(demo === "domain" ? a : b, demo === "domain" ? "Domain" : "Sever");
+        for (let i = 0; i < { purple: 44, sever: 36, domain: 43 }[demo]; i++) tick();
+        preview = Infinity;
+      }
       if (demo === "skill") {
         cast(fighters[0], "Eclipse");
         cast(fighters[1], "Spear");
@@ -1691,21 +2399,50 @@
       }
       if (state === "fight") {
         overlay = overlay ? "" : "pause";
+        try {
+          if (unlocked) overlay ? synth.pause() : synth.resume();
+        } catch {}
         resetInput();
       }
     }
     function press(code) {
       if (held[code] || (overlay && !["KeyP", "Escape", "KeyH", "KeyR"].includes(code))) return;
-      if (state === "fight") {
-        const keys = keysets.find((keys) => keys.includes(code));
-        if (keys && keys.indexOf(code) >= 4) for (const key of keys.slice(4)) delete pressed[key];
-      }
-      held[code] = pressed[code] = true;
-      if (code === "Space" && state === "fight") pressed[keysets[0][9]] = true;
+      if (code === "Space" && state === "fight") code = keysets[0][9];
+      held[code] = true;
+      const i = keysets.findIndex((k) => k.includes(code)),
+        j = i < 0 ? -1 : keysets[i].indexOf(code);
+      if (state === "fight" && j >= 4 && !finish) {
+        if ((i && !mode) || demo === "fight" || preview) return;
+        const f = fighters[i],
+          d = direction(i);
+        if (j === 6) {
+          if (!disabled(f)) f.hold = { start: performance.now(), ok: f.mp >= costOf(f, strong(f)) };
+          else if (!neutral && (f.stun || f.down || f.launch)) {
+            f.hold = null;
+            queueSkill(i, d, 0);
+          }
+          return;
+        }
+        f.hold = null;
+        const id = resolveSlot(f, actions[j], d);
+        if (!i && f.mp < costOf(f, id)) deny(j);
+        if (j === 4) {
+          f.lightAt = clock;
+          if (f.blackHit && clock - f.blackHit.at <= 2) {
+            blackFlash(f);
+            return;
+          }
+        }
+        if (id !== "Ward") {
+          for (const key of keysets[i].slice(4)) delete pressed[key];
+          pressed[code] = { id, dir: d.dir, slot: actions[j] };
+        }
+      } else pressed[code] = true;
       if (code === "Escape" || code === "KeyP") pause();
-      else if (code === "KeyH")
+      else if (code === "KeyH") {
+        if (state === "fight" && !overlay) pause();
         overlay = overlay === "help" ? (state === "fight" ? "pause" : "") : "help";
-      else if (state === "select" && !overlay) {
+      } else if (state === "select" && !overlay) {
         if (["KeyA", "ArrowLeft", "KeyD", "ArrowRight"].includes(code))
           side = +(code === "KeyD" || code === "ArrowRight");
         if (code === "Enter" || code === "Space") start();
@@ -1714,7 +2451,11 @@
       } else if (overlay === "pause" && code === "KeyR") retry();
       else if (state === "end" && code === "Enter") start();
       if (["KeyA", "KeyD", "ArrowLeft", "ArrowRight"].includes(code)) {
-        if (clock - taps[code] < 14) pressed[keysets[+code.startsWith("Arrow")][9]] = true;
+        if (clock - taps[code] < 14)
+          pressed[keysets[+code.startsWith("Arrow")][9]] = {
+            id: "Dash",
+            dir: code === "KeyA" || code === "ArrowLeft" ? -1 : 1,
+          };
         taps[code] = clock;
       }
     }
@@ -1725,15 +2466,26 @@
       }
       if (keysets.flat().includes(e.code) || e.code === "Space") e.preventDefault();
     };
-    window.onkeyup = (e) => (held[e.code] = false);
+    window.onkeyup = (e) => {
+      unlockVoice();
+      const code = e.code === "Space" ? keysets[0][9] : e.code;
+      const i = keysets.findIndex((k) => k[6] === code);
+      if (i >= 0) releaseSkill(i);
+      held[code] = false;
+    };
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) window.onblur();
+    });
     window.onblur = () => {
       resetInput();
-      if (state === "fight" && demo !== "fight" && demo !== "skill" && !overlay) pause();
+      if (state === "fight" && !preview && demo !== "fight" && !overlay) pause();
     };
     function pointer(e) {
       let r = U.canvas.getBoundingClientRect();
       mouse = [((e.clientX - r.x) * 640) / r.width, ((e.clientY - r.y) * 360) / r.height];
-      U.canvas.style.cursor = buttons.some((b) => hover(b.x, b.y, b.w, b.h)) ? "pointer" : "default";
+      U.canvas.style.cursor = buttons.some((b) => hover(b.x, b.y, b.w, b.h))
+        ? "pointer"
+        : "default";
     }
     U.canvas.onpointermove = pointer;
     U.canvas.onpointerdown = (e) => {
@@ -1745,7 +2497,8 @@
         .find((b) => hover(b.x, b.y, b.w, b.h));
       if (b) b.fn();
     };
-    const coarse = matchMedia("(pointer: coarse)").matches;
+    const deviceTouch = matchMedia("(pointer: coarse)").matches;
+    let coarse = demo === "touch" || deviceTouch;
     $("#pauseTouch").onclick = pause;
     $("#fsBtn").onclick = async () => {
       const tip = $("#fsTip");
@@ -1756,9 +2509,7 @@
         }
         const el = document.documentElement;
         if (el.requestFullscreen) {
-          await el.requestFullscreen({ navigationUI: "hide" }).catch(() =>
-            el.requestFullscreen(),
-          );
+          await el.requestFullscreen({ navigationUI: "hide" }).catch(() => el.requestFullscreen());
           try {
             await screen.orientation.lock("landscape");
           } catch (e) {}
@@ -1778,122 +2529,576 @@
     document.addEventListener("dragstart", (e) => e.preventDefault());
     document.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
     window.addEventListener("pointerup", soundInit);
-    for (let group of [
-      [null, 2, null, 0, 3, 1],
-      [9, 8, 7, 4, 5, 6],
-    ]) {
-      let s = document.createElement("section");
-      $("aside").append(s);
-      for (let i of group) {
-        let el = document.createElement(i === null ? "span" : "button");
-        s.append(el);
-        if (i === null) continue;
-        el.textContent = ["←", "→", "↑", "↓", "轻", "重", "术", "域", "辅", "冲"][i];
-        if (i < 4) continue;
-        if (i === 6) {
-          let startY;
-          el.onpointerdown = (e) => {
-            soundInit();
-            el.setPointerCapture(e.pointerId);
-            startY = e.clientY;
-            el.className = "on";
-          };
-          el.onpointerup = (e) => {
-            if (overlay || state !== "fight") return;
-            if (startY - e.clientY > 18) pressed[keysets[0][2]] = true;
-            pressed[keysets[0][6]] = true;
-          };
-          el.onlostpointercapture = () => (el.className = "");
-          continue;
-        }
-        el.onpointerdown = (e) => {
-          soundInit();
-          el.setPointerCapture(e.pointerId);
-          el.className = "on";
-          press(keysets[0][i]);
-        };
-        const releaseBtn = () => {
-          held[keysets[0][i]] = false;
-          el.className = "";
-        };
-        el.onpointerup = releaseBtn;
-        el.onpointercancel = releaseBtn;
-        el.onlostpointercapture = releaseBtn;
-      }
-      if (group[1] === 2) {
-        let pointerId = null;
-        function steer(e) {
-          const box = s.getBoundingClientRect();
-          const x = (e.clientX - box.left) / box.width - 0.5,
-            y = (e.clientY - box.top) / box.height - 0.5;
-          const angle = Math.atan2(y, x),
-            active = hypot(x, y) > 0.1;
-          const directions = [-cos(angle), cos(angle), -sin(angle), sin(angle)];
-          directions.forEach((value, i) => {
-            const code = keysets[0][i],
-              on = active && value > 0.38;
-            if (on && !held[code]) pressed[code] = true;
-            held[code] = on;
-            s.children[group.indexOf(i)].className = on ? "on" : "";
-          });
-        }
-        s.onpointerdown = (e) => {
-          if (pointerId !== null) return;
-          soundInit();
-          pointerId = e.pointerId;
-          s.setPointerCapture(pointerId);
-          steer(e);
-        };
-        s.onpointermove = (e) => {
-          if (e.pointerId === pointerId) steer(e);
-        };
-        const releaseSteer = (e) => {
-          if (e.pointerId !== pointerId) return;
-          pointerId = null;
-          for (let i = 0; i < 4; i++) held[keysets[0][i]] = false;
-          for (const el of s.children) el.className = "";
-        };
-        s.onpointerup = releaseSteer;
-        s.onpointercancel = releaseSteer;
-        s.onlostpointercapture = releaseSteer;
-        window.addEventListener("blur", () => {
-          pointerId = null;
-          for (let i = 0; i < 4; i++) held[keysets[0][i]] = false;
-          for (const el of s.children) el.className = "";
+    const touch = $("#touch"),
+      zones = [...touch.children],
+      ptr = new Map();
+    document.documentElement.classList.toggle("mobile", coarse);
+    const keysUI = actions.map((slot, i) => {
+      const el = document.createElement("button");
+      el.className = "tc-btn";
+      el.dataset.slot = slot;
+      el.tabIndex = -1;
+      el.setAttribute(
+        "aria-label",
+        ["左", "右", "跳", "蹲", "轻攻", "重攻", "术式", "领域", "辅助", "冲刺"][i],
+      );
+      el.innerHTML =
+        '<span class="tc-body" aria-hidden="true">' +
+        ["glow", "face", "ticks", "sweep", "cd", "flash", ...(i === 6 ? ["charge", "c1mark"] : [])]
+          .map((x) => '<i class="tc-' + x + '"></i>')
+          .join("") +
+        '<b class="tc-label">' +
+        (["", "", "跳", "蹲"][i] || "") +
+        '</b><em class="tc-badge"></em><span class="tc-sec"></span><span class="tc-cost"></span></span>';
+      zones[+(i >= 4)].append(el);
+      return el;
+    });
+    let boxes, stageBox;
+    function measure() {
+      stageBox = U.canvas.getBoundingClientRect();
+      for (const z of zones) z.box = z.getBoundingClientRect();
+      boxes = keysUI.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 };
+      });
+    }
+    measure();
+    for (const event of ["resize", "orientationchange"])
+      addEventListener(event, () => {
+        resetInput();
+        requestAnimationFrame(() => {
+          measure();
+          spoken = null;
         });
+      });
+    function direction(i) {
+      const k = keysets[i];
+      return { dir: +!!held[k[1]] - !!held[k[0]], up: held[k[2]], down: held[k[3]] };
+    }
+    function blueActive(f) {
+      return (
+        !f.b && (f.blue > 0 || projectiles.some((q) => q.f === f && q.id === "Pull" && !q.dead))
+      );
+    }
+    function resolveSlot(f, slot, { dir, up, down, charge }) {
+      if (slot === "skill") {
+        if (charge || up) return f.b ? "Spear" : "Eclipse";
+        if (dir * f.d < 0) return f.b ? "Molten" : blueActive(f) ? "Eclipse" : "Blink";
+        if (!f.b && down) return "Blink";
+        return f.b ? (dir ? "Crack" : "Shard") : dir ? "Push" : "Pull";
+      }
+      if (slot === "domain") return down && f.b ? "Sever" : "Domain";
+      if (slot === "aux") return down ? "Heal" : f.b ? "Molten" : "Ward";
+      return { light: "L1", heavy: "H", dash: "Dash" }[slot];
+    }
+    const strong = (f) => (f.b ? "Spear" : "Eclipse");
+    const costOf = (f, id) =>
+      id === "Ward"
+        ? field?.f === f
+          ? 0.25
+          : tune.shield
+        : Math.ceil(moves[id][2] * (field?.f === f ? 0.8 : 1));
+    const disabled = (f) => f.down || f.stun || f.lock || f.launch || finish || overlay || neutral;
+    function charging(f) {
+      const c = f.hold;
+      if (!c) return { ms: 0, charge: 0 };
+      if (disabled(f)) {
+        f.hold = null;
+        return { ms: 0, charge: 0 };
+      }
+      if (f.mp < costOf(f, strong(f))) c.ok = false;
+      const ms = c.ok && !intro ? performance.now() - c.start : 0;
+      return { ms, charge: ms >= 900 ? 2 : ms >= 450 ? 1 : 0 };
+    }
+    function releaseSkill(i, swipe = false) {
+      const f = fighters[i];
+      if (!f?.hold) return;
+      const { charge } = charging(f),
+        c = f.hold;
+      f.hold = null;
+      if (!c || c.cancel || state !== "fight" || overlay || finish) return;
+      const k = direction(i);
+      k.up ||= swipe && performance.now() - c.start < 220;
+      queueSkill(i, k, charge);
+    }
+    function queueSkill(i, k, charge) {
+      const f = fighters[i];
+      const id = resolveSlot(f, "skill", { ...k, charge });
+      for (const key of keysets[i].slice(4)) delete pressed[key];
+      pressed[keysets[i][6]] = {
+        slot: "skill",
+        id,
+        charge,
+        dir: k.dir,
+        fuse:
+          id === "Eclipse" &&
+          blueActive(f) &&
+          (charge === 2 || (!charge && !k.up && k.dir * f.d < 0)),
+      };
+      if (!i && f.mp < costOf(f, id)) deny(6);
+    }
+    function deny(i) {
+      const el = keysUI[i],
+        now = performance.now();
+      if (now < el.until) return;
+      el.until = now + 400;
+      el.classList.add("is-deny");
+      setTimeout(() => el.classList.remove("is-deny"), 240);
+    }
+    const occupied = (i) => [...ptr.values()].some((p) => p.i === i);
+    function hitKey(e, slide = false) {
+      const scores = boxes
+        .map(({ x, y, r }, i) => [i, hypot(e.clientX - x, e.clientY - y) - r])
+        .slice(4)
+        .sort((a, b) => a[1] - b[1]);
+      const [[i, s], [, next]] = scores;
+      return (
+        slide
+          ? [4, 5, 9].includes(i) && s <= -0.2 * boxes[i].r
+          : i === 7
+            ? s <= 0
+            : s <= 3 || (s <= 8 && next - s >= 4)
+      )
+        ? i
+        : null;
+    }
+    function movePointer(e) {
+      const p = ptr.get(e.pointerId);
+      if (!p) return;
+      const { i } = p;
+      if (i === -1) {
+        const dx = e.clientX - (boxes[0].x + boxes[1].x) / 2,
+          dy = boxes[0].y - e.clientY;
+        const v = abs(dy) > boxes[0].r + 9 - (p.vert ? 6 : 0),
+          t = v ? 26 : 14;
+        p.vert = v;
+        [dx < -t, dx > t, v && dy > 0, v && dy < 0].forEach((on, j) => {
+          const code = keysets[0][j];
+          if (on && !held[code]) pressed[code] = true;
+          held[code] = on;
+        });
+      } else if (i === 6) {
+        const c = fighters[0].hold;
+        if (!c) return;
+        const b = boxes[i],
+          dx = abs(e.clientX - b.x),
+          dy = b.y - e.clientY,
+          r = hypot(dx, dy);
+        const unit = boxes[4].r / (innerWidth > innerHeight ? 42 : 44);
+        if (r < 60 * unit) c.cancel = false;
+        if (r > 72 * unit && dy < dx) c.cancel = true;
+      } else if ([4, 5, 9].includes(i)) {
+        const next = hitKey(e, true),
+          now = performance.now();
+        if (next == null || occupied(next) || now - p.last < (next === p.prev ? 200 : 90)) return;
+        held[keysets[0][i]] = false;
+        p.prev = i;
+        p.i = next;
+        p.last = now;
+        press(keysets[0][next]);
       }
     }
-    // Keyboard, touch and AI all produce the same intent per simulation step.
+    function release(e) {
+      const p = ptr.get(e.pointerId);
+      if (!p) return;
+      if (p.i === 6) {
+        movePointer(e);
+        if (e.type === "pointerup") releaseSkill(0, p.y - e.clientY > 18);
+        else fighters[0].hold = null;
+      }
+      ptr.delete(e.pointerId);
+      if (p.i < 0) for (const k of keysets[0].slice(0, 4)) held[k] = false;
+      else held[keysets[0][p.i]] = false;
+    }
+    for (const z of zones) {
+      z.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+      z.onpointerdown = (e) => {
+        if (overlay || finish || state !== "fight" || e.clientX < 8 || e.clientX > innerWidth - 8)
+          return;
+        const i = z === zones[0] ? -1 : hitKey(e);
+        if (i == null || occupied(i)) return;
+        soundInit();
+        z.setPointerCapture(e.pointerId);
+        ptr.set(e.pointerId, { i, y: e.clientY, last: -Infinity });
+        if (i < 0) movePointer(e);
+        else press(keysets[0][i]);
+      };
+      z.onpointermove = movePointer;
+      z.onpointercancel = z.onlostpointercapture = z.onpointerup = release;
+    }
+    // Capture direction on the input edge, including during hitstop.
     function read(f, o) {
-      if (demo === "skill") return {};
+      if (demo === "combo") {
+        if (f.i) return {};
+        const id =
+          !sim || (!f.act && !f.combo)
+            ? "L1"
+            : !f.confirm
+              ? ""
+              : { L1: "L1", L2: "L1", L3: "H", H: "Push" }[f.act] || "";
+        return { id, dir: 0 };
+      }
+      if (["skill", "sever", "domain"].includes(demo) || (demo === "purple" && f.i)) return {};
       if (demo === "fight" || (!mode && f.i === 1)) return cpu(f, o);
-      let k = keysets[f.i],
-        h = (i) => held[k[i]],
+      const k = keysets[f.i],
         p = (i) => pressed[k[i]],
-        dir = +!!h(1) - !!h(0),
-        back = dir * f.d < 0,
-        up = h(2) || p(2),
-        down = h(3) || p(3);
-      let id = p(7)
-        ? down && f.b
-          ? "Sever"
-          : "Domain"
-        : p(8) && down
-          ? "Heal"
-          : p(8) && f.b
-            ? "Molten"
-            : p(6) || (p(2) && h(6))
-              ? (f.b ? ["Shard", "Crack", "Molten", "Spear"] : ["Pull", "Push", "Blink", "Eclipse"])[
-                  up ? 3 : back || (!f.b && down) ? 2 : dir ? 1 : 0
-                ]
-              : p(4)
-                ? "L1"
-                : p(5)
-                  ? "H"
-                  : p(9)
-                    ? "Dash"
-                    : "";
-      return { id, dir, down, jump: p(2) && !id, shield: !f.b && h(8) && !down };
+        d = direction(f.i);
+      const j = [7, 8, 6, 4, 5, 9].find((i) => p(i)?.id);
+      return { ...d, ...(j ? p(j) : {}), jump: p(2) && !j, shield: !f.b && held[k[8]] && !d.down };
+    }
+    let line = null,
+      spoken = null,
+      voiceOn = true,
+      unlocked = false;
+    const synth = window.speechSynthesis,
+      callout = $("#callout"),
+      voice = $("#voice");
+    let jaVoice = null, voicesLoaded = false;
+    function refreshVoices() {
+      try {
+        const voices = synth.getVoices();
+        voicesLoaded = voices.length > 0;
+        const japanese = voices.filter((v) => /^ja(-|_|$)/i.test(v.lang));
+        jaVoice = japanese.find((v) => v.localService) || japanese[0];
+      } catch {}
+    }
+    synth?.addEventListener?.("voiceschanged", refreshVoices);
+    if (synth) refreshVoices();
+    window.addEventListener("pointerup", unlockVoice, true);
+    window.addEventListener("click", unlockVoice, true);
+    function unlockVoice() {
+      if (unlocked || !synth) return;
+      try {
+        synth.resume();
+        const silent = new SpeechSynthesisUtterance("あ");
+        silent.lang = "ja-JP";
+        silent.volume = 0;
+        synth.speak(silent);
+        unlocked = true;
+        refreshVoices();
+        if (line && voiceOn) speakLine(line, false);
+      } catch {}
+    }
+    function silence() {
+      line = null;
+      try {
+        synth?.cancel();
+        if (unlocked) synth.resume();
+      } catch {}
+    }
+    voice.onclick = () => {
+      unlockVoice();
+      voiceOn = !voiceOn;
+      silence();
+      voice.textContent = "合成语音 · 字幕 " + (voiceOn ? "开" : "关");
+      voice.blur();
+    };
+    function say(f, type) {
+      if (!voiceOn) return;
+      const [ja, zh, priority = 2, reading] = {
+        open: ["大丈夫、僕最強だから", "没事的，因为我是最强的。", 1],
+        win: f.b ? ["解", "解。", 4, "カイ"] : ["勝つさ", "我会赢的。", 4],
+        Domain: f.b
+          ? ["領域展開——伏魔御廚子", "领域展开 · 伏魔御厨子", 3, "りょういきてんかい、ふくまみづし"]
+          : [
+              "領域展開——無量空処",
+              "领域展开 · 无量空处",
+              3,
+              "りょういきてんかい、むりょうくうしょ",
+            ],
+        Eclipse: ["虚式——茈", "虚式 · 茈", 2, "きょしき、むらさき"],
+        fuse: ["蒼、赫、虚式——茈", "苍与赫合成 · 虚式茈", 2, "あお、あか、きょしき、むらさき"],
+        full: [
+          "天上天下、唯我独尊。虚式——茈",
+          "天上天下，唯我独尊。虚式 · 茈",
+          3,
+          "てんじょうてんげ、ゆいがどくそん。きょしき、むらさき",
+        ],
+        Spear: ["開（フーガ）", "开 · 火矢", f.charge === 2 ? 3 : 2, "フーガ"],
+        Sever: [
+          "龍鱗、反発、番いの流星",
+          "龙鳞、反发、成双的流星",
+          2,
+          "りゅうりん、はんぱつ、つがいのりゅうせい",
+        ],
+        heal: ["反転術式", "反转术式"],
+        black: ["黒閃", "黑闪 · 120%", 2, "こくせん"],
+      }[type];
+      if (line && priority < line.priority) return;
+      line = {
+        reading,
+        ja,
+        zh,
+        b: f.b,
+        priority,
+        left: Math.ceil(clamp(600 + zh.length * 90, 1200, 2600) * 0.06),
+      };
+      if (unlocked) speakLine(line);
+    }
+    function speakLine({ reading, ja, b }, interrupt = true) {
+      try {
+        if (interrupt) synth.cancel();
+        if (!voicesLoaded) refreshVoices();
+        if (voicesLoaded && !jaVoice) return;
+        const u = new SpeechSynthesisUtterance(reading || ja);
+        u.lang = "ja-JP";
+        if (jaVoice) u.voice = jaVoice;
+        u.rate = b ? 0.88 : 1.08;
+        u.pitch = b ? 0.72 : 1.13;
+        synth.speak(u);
+      } catch {}
+    }
+    const namesUI = {
+      Pull: "苍",
+      Push: "赫",
+      Blink: "瞬移",
+      Eclipse: "茈",
+      Shard: "解",
+      Crack: "捌",
+      Molten: "展延",
+      Spear: "火矢",
+      Ward: "护",
+      Heal: "反转",
+      Domain: "域",
+      Sever: "空间斩",
+      L1: "轻",
+      H: "重",
+      Dash: "冲",
+    };
+    function getKeyState(f, i, intent) {
+      const slot = actions[i],
+        id = resolveSlot(f, slot, intent),
+        cost = costOf(f, id);
+      const active = f.act && f.slot === slot,
+        m = active && params(f.b, f.act);
+      let label = namesUI[id],
+        badge = "";
+      if (i === 4) label = f.y ? "空" : f.act === "L1" ? "轻²" : f.act === "L2" ? "轻³" : "轻";
+      if (i === 5 && f.act && canCancel(f, "H")) badge = "连";
+      if (id === "Molten" && f.amp) label = "关";
+      if (id === "Push" && abs(f.x - fighters[1].x) < 70) badge = "近";
+      if (
+        (id === "Crack" && f.cut) ||
+        (id === "Spear" && f.flame) ||
+        (id === "Eclipse" &&
+          blueActive(f) &&
+          (intent.charge === 2 || (!intent.charge && !intent.up && intent.dir * f.d < 0))) ||
+        (i === 4 && f.back)
+      )
+        badge = "强";
+      if (i === 6 && intent.charge) badge = intent.charge === 2 ? "满" : "半";
+      if (i === 6 && f.hold?.cancel) {
+        label = "取消";
+        badge = "";
+      }
+      const reason =
+        f.mp < cost
+          ? "mp"
+          : f.y && !aerial.includes(id)
+            ? "air"
+            : (neutral && !physical.includes(id)) ||
+                (f.amp && ["Shard", "Crack", "Sever"].includes(id)) ||
+                (id === "Heal" && f.hp === 1000) ||
+                (id === "Domain" && field?.f === f) ||
+                (f.lock && id !== "Domain") ||
+                f.down ||
+                f.stun ||
+                f.launch
+              ? "locked"
+              : active
+                ? "cd"
+                : "";
+      return {
+        id,
+        label,
+        badge,
+        cost,
+        reason,
+        usable: !reason,
+        cdLeft: active ? ((m.len - f.t) * 1000) / 60 : 0,
+        cdTotal: active ? (m.len * 1000) / 60 : 0,
+      };
+    }
+    let sample = 0,
+      frames = 0,
+      slow = 0;
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    function paintKeys(now) {
+      if (!sample) sample = now;
+      frames++;
+      if (now - sample >= 1000) {
+        slow = (frames * 1000) / (now - sample) < 50 ? slow + 1 : 0;
+        if (slow >= 2) touch.dataset.lite = "1";
+        sample = now;
+        frames = 0;
+      }
+      const f = fighters[0],
+        { ms, charge } = charging(f),
+        d = { ...direction(0), charge };
+      if (touch.dataset.side !== (f.b ? "red" : "blue")) touch.dataset.side = f.b ? "red" : "blue";
+      const reduce = low || reducedMotion.matches ? "1" : "0";
+      if (touch.dataset.reduce !== reduce) touch.dataset.reduce = reduce;
+      for (const z of zones) {
+        const r = z.box,
+          s = stageBox.width / 640;
+        if (
+          fighters.some((a) => {
+            const x = stageBox.left + (a.x - cam) * s,
+              y = stageBox.top + (300 - a.y) * s;
+            return (
+              x + 30 * s > r.left && x - 30 * s < r.right && y > r.top && y - 110 * s < r.bottom
+            );
+          })
+        )
+          z.dodge = now + 200;
+        const dodge = now < z.dodge ? "1" : "0";
+        if (z.dataset.dodge !== dodge) z.dataset.dodge = dodge;
+      }
+      keysUI.forEach((el, i) => {
+        const down = !!held[keysets[0][i]],
+          toggle = (name, on) => el.classList.toggle("is-" + name, !!on);
+        toggle("down", down);
+        if (i < 4) return;
+        const { label, badge, id, cost, reason, cdLeft, cdTotal, usable } = getKeyState(f, i, d);
+        const [b, em, sec, price] = el.querySelectorAll("b:not(.old),em,.tc-sec,.tc-cost");
+        if (el.nextLabel !== label) {
+          el.nextLabel = label;
+          el.change = now;
+        }
+        if (
+          b.textContent !== label &&
+          (!b.textContent || down || (now - el.change >= 50 && now - el.last >= 120))
+        ) {
+          el.last = now;
+          if (b.textContent && !(i === 6 && down)) {
+            const old = b.cloneNode(true);
+            old.className = "tc-label old";
+            el.firstChild.append(old);
+            old.animate([{ opacity: 1 }, { opacity: 0 }], 60).onfinish = () => old.remove();
+            b.animate(
+              [
+                { opacity: 0, translate: "0 4px" },
+                { opacity: 1, translate: "0 0" },
+              ],
+              { delay: 60, duration: 100, fill: "backwards" },
+            );
+          }
+          b.textContent = label;
+          el.setAttribute("aria-label", label);
+          b.style.fontSize = label.length > 2 ? "80%" : "";
+        }
+        if (em.textContent !== badge) {
+          em.textContent = badge;
+          em.animate([{ opacity: 0 }, { opacity: 1 }], 100);
+        }
+        toggle("urgent", id === "Crack" && f.cut && f.cut < 60);
+        toggle("off", reason && reason !== "cd");
+        toggle("cd", reason === "cd");
+        toggle("on", i === 8 && (f.amp || f.shield));
+        el.classList.toggle("mp", reason === "mp");
+        const value = cost ? String(cost) : "";
+        if (price.textContent !== value) price.textContent = value;
+        const cd = cdTotal ? R((cdLeft / cdTotal) * 120) / 120 : 0;
+        if (el.cd !== cd) el.style.setProperty("--cd", (el.cd = cd));
+        if (!el.secAt || now >= el.secAt || !cd) {
+          const number =
+            reason === "cd" && cdTotal >= 800 && cdLeft >= 100
+              ? cdLeft >= 1000
+                ? String(Math.ceil(cdLeft / 1000))
+                : (cdLeft / 1000).toFixed(1)
+              : "";
+          if (sec.textContent !== number) sec.textContent = number;
+          el.classList.toggle("number", !!number);
+          el.secAt = now + 100;
+        }
+        if (!usable) el.since ??= now;
+        let ready = usable && el.since != null && now - el.since >= 300 && i >= 6;
+        if (usable) el.since = null;
+        if (i === 6) {
+          if (charge === 2 && !el.classList.contains("is-c2")) {
+            ready = true;
+            navigator.vibrate?.(18);
+          }
+          toggle("charging", ms >= 220);
+          toggle("c1", charge === 1);
+          toggle("c2", charge === 2);
+          toggle("cancel", f.hold?.cancel);
+          el.style.setProperty("--ch", clamp((ms - 220) / 680, 0, 1));
+        }
+        if (ready) {
+          toggle("ready", true);
+          setTimeout(() => toggle("ready", false), 280);
+        }
+      });
+    }
+    function paintUI(now) {
+      voice.hidden = gallery || (!!overlay && overlay !== "pause") || state === "end";
+      if (coarse && state === "fight" && !overlay) paintKeys(now);
+      callout.hidden = !!overlay;
+      if (spoken !== line) {
+        if (spoken && line) {
+          const old = callout.cloneNode(true);
+          old.removeAttribute("aria-live");
+          old.id = "";
+          old.className = "outgoing";
+          callout.after(old);
+          old.animate([{ opacity: 1 }, { opacity: 0 }], 80).onfinish = () => old.remove();
+        }
+        spoken = line;
+        callout.style.opacity = line ? 1 : 0;
+        if (line) {
+          callout.dataset.side = line.b ? "red" : "blue";
+          [...callout.children].forEach((p, i) => {
+            p.textContent = i ? line.zh : line.ja;
+            p.style.fontSize = "";
+            let size = parseFloat(getComputedStyle(p).fontSize);
+            while (p.scrollWidth > p.clientWidth && size > (i ? 11 : 12))
+              p.style.fontSize = --size + "px";
+          });
+          callout.animate(
+            [
+              { opacity: 0, transform: "translateY(8px)" },
+              { opacity: 1, transform: "none" },
+            ],
+            { duration: 160, easing: "ease-out" },
+          );
+        }
+      }
+      const cinematic =
+        field?.age < 30 ||
+        fighters.some(
+          (f) =>
+            ["Sever", "Domain", "Eclipse", "Spear"].includes(f.act) && f.t < params(f.b, f.act).a,
+        );
+      for (const i of [0, 1]) {
+        const el = $(".combo-p" + (i + 1)),
+          f = fighters[i];
+        el.hidden = !!overlay || state !== "fight";
+        if (!f || el.hidden) continue;
+        if (f.ct && f.combo >= 2 && finish < 24) {
+          el.expires = clock + 30;
+          if (el.n !== f.combo || el.total !== f.total) {
+            el.n = f.combo;
+            el.total = f.total;
+            el.dataset.side = f.b ? "red" : "blue";
+            el.style.setProperty("--n", f.combo);
+            el.style.color =
+              f.combo >= 8 ? "rgb(var(--rim))" : f.combo >= 5 ? "#f5ce83" : "#fff5dd";
+            el.innerHTML =
+              f.combo +
+              " <span>HITS</span><div>伤害 " +
+              f.total +
+              " · " +
+              R(f.scale * 100) +
+              "%</div>";
+            el.animate([{ transform: "scale(1.28)" }, { transform: "scale(1)" }], {
+              duration: 120,
+              easing: "ease-out",
+            });
+          }
+        } else if (f.combo || !sim) el.expires = 0;
+        el.style.opacity = clock < el.expires ? (cinematic ? 0.35 : 1) : 0;
+      }
     }
     function cpu(f, o) {
       let dist = abs(f.x - o.x),
@@ -1958,16 +3163,21 @@
       notice = s;
       noticeTime = 65;
     }
-    function cast(f, id) {
+    const techniques = ["Pull", "Push", "Shard", "Crack", "Eclipse", "Spear", "Blink"];
+    const aerial = ["L1", "H", "Air", ...techniques];
+    const physical = ["L1", "L2", "L3", "H", "Air", "Dash"];
+    function cast(f, id, input = {}) {
+      if (neutral && !physical.includes(id)) return;
       if (!id) return;
       if (f.y > 0 && ["H", "L1"].includes(id)) id = "Air";
-      if (f.y > 0 && !["Air", "Blink", "Eclipse", "Spear"].includes(id)) return;
+      if (f.y > 0 && !aerial.includes(id)) return;
       if (f.amp && ["Shard", "Crack", "Sever"].includes(id)) {
         info("展延中 · 先按 I 或 ] 关闭");
         return;
       }
       if (id === "Domain" && (neutral || field?.f === f)) return;
       let m = params(f.b, id);
+      m.cost = costOf(f, id);
       if (f.mp < m.cost) {
         if (!f.i || mode) info(id === "Domain" && field ? "领域压制" : "咒力不足  /  " + m.cost);
         return;
@@ -1977,14 +3187,50 @@
         return;
       }
       f.mp -= m.cost;
+      f.follow = 0;
+      f.charge = input.charge || 0;
+      f.fused = id === "Eclipse" && input.fuse;
+      f.factor = f.charge === 2 ? 1.5 : f.charge ? 1.1 : 1;
+      if (f.fused) {
+        f.factor *= 1.3;
+        f.blue = 0;
+        projectiles = projectiles.filter((q) => q.f !== f || q.id !== "Pull");
+        burst(f.x + f.d * 50, 240, "#b783ff", 32);
+      }
+      if (id === "Spear") {
+        f.factor *= f.flame ? 1.3 : 0.75;
+        f.flame = false;
+      }
+      if (id === "Crack" && f.cut) f.factor *= 1.35;
+      if ((id === "L1" || id === "Air") && f.back) {
+        f.factor *= 1.65;
+        f.back = 0;
+        afterimage(f);
+        info("背袭");
+      }
+      if (id === "Domain" || id === "Sever" || id === "Spear") say(f, id);
+      if (id === "Eclipse") say(f, f.charge === 2 ? "full" : f.fused ? "fuse" : id);
+      if (id === "Heal" && f.hp < 250) say(f, "heal");
+      f.slot =
+        input.slot ||
+        { Domain: "domain", Sever: "domain", Heal: "aux", Molten: "aux", Dash: "dash", H: "heavy" }[
+          id
+        ] ||
+        (techniques.includes(id) ? "skill" : "light");
       f.act = id;
+      if (id === "Heal") f.healDownReleased = false;
       f.t = 0;
       f.hit = false;
       f.shield = f.guard = false;
       f.buf = null;
       f.wake = 0;
       f.confirm = false;
-      if (field?.f === f && f.b && ["Shard", "Crack", "Sever"].includes(id)) f.t = 2;
+      if (f.charge === 2) f.t = 12;
+      if (id === "Dash" && blueActive(f)) {
+        const o = fighters[1 - f.i];
+        f.dir = Math.sign(o.x - f.x);
+        f.chase = true;
+      } else f.chase = false;
       if (id === "Molten") f.amp = !f.amp;
       if (id === "Blink") f.retreat = f.dir * f.d < 0;
       if (id === "Dash") f.dash = f.dir || f.d;
@@ -1993,6 +3239,32 @@
         f.inv = m.a + 2;
       }
       sound(id === "Domain" || id === "Sever" ? "domain" : m.cost ? "cast" : "swing");
+    }
+    function afterimage(f) {
+      loop(3, (i) =>
+        ghosts.push({
+          x: f.x - f.d * (i + 1) * 13,
+          y: f.y,
+          b: f.b,
+          d: f.d,
+          t: i * 3,
+          pose: f.pose,
+        }),
+      );
+    }
+    function blackFlash(f) {
+      const { o, bonus, at } = f.blackHit;
+      f.blackHit = f.buf = null;
+      const extra = min(o.hp, o.lock ? min(o.allowance, bonus) : bonus);
+      if (o.lock) o.allowance -= extra;
+      o.hp -= extra;
+      f.total += extra;
+      f.boost = 300;
+      stop = 8 - (clock - at);
+      rumble(8, 18);
+      wave(o.x, 245 - o.y, red, 22, "black");
+      afterimage(f);
+      say(f, "black");
     }
     function rumble(p, n) {
       if (shake && power * (shake / shakeMax) ** 2 > p) return;
@@ -2044,25 +3316,43 @@
       let block = o.guard && !world,
         heavy = ["H", "Push", "Eclipse", "Spear", "Sever"].includes(id),
         last = id === "L3",
-        n = world ? 18 : heavy ? (id === "H" ? 10 : 12) : last ? 7 : 4;
+        n = world ? 18 : heavy ? 4 : 2;
       const repeat = f.combo && f.used[id] ? 0.7 : 1;
       const scale = max(
         o.lock ? 0.18 : 0.12,
         (1 - max(0, f.combo - 2) * 0.08) * (f.combo >= 8 ? 0.6 : 1) * repeat,
       );
       const chip = { Eclipse: 0.35, Spear: 0.25, Push: 0.15, Pull: 0.15, Shard: 0.15 }[id] || 0.08;
-      let damage = R(raw * (block ? chip : scale));
+      const close = id === "Push" && abs(f.x - o.x) < 70;
+      const base = raw * (close ? 1.4 : 1) * (field?.f === f ? 1.1 : 1) * (block ? chip : scale);
+      let damage = min(o.hp, R(base));
       if (o.lock) {
         damage = min(o.allowance, damage);
         o.allowance -= damage;
       }
-      if (melee && f.act === id) f.confirm = true;
+      if (f.act === id) f.confirm = true;
       o.hp = max(0, o.hp - R(damage));
       o.delay = 24;
-      f.mp = min(100, f.mp + (block ? 2 : melee ? 12 : 3));
+      f.mp = min(100, f.mp + (block ? 2 : melee ? 12 : 3) * (f.boost ? 1.2 : 1));
       o.mp = min(100, o.mp + (block ? 4 : 8));
       if (!block) {
-        if (!f.combo) f.used = {};
+        if (!f.combo) {
+          f.used = {};
+          f.total = 0;
+          f.bounced = false;
+        }
+        f.total += damage;
+        f.scale = scale;
+        o.hold = null;
+        o.back = 0;
+        if (id === "H") {
+          // The two late input frames fall inside heavy hitstop. Only add the damage difference.
+          f.blackHit = { o, at: clock, bonus: max(0, R(base * 2.5) - damage) };
+          if (clock - f.lightAt <= 2) blackFlash(f);
+        }
+        if (id === "Pull") f.blue = 40;
+        if (id === "Shard") f.cut = 181;
+        if (id === "Shard" || id === "Crack") f.flame = true;
         f.used[id] = true;
         f.combo++;
         f.ct = 50;
@@ -2088,12 +3378,14 @@
                           ? 14
                           : 16),
             );
-        o.dx = Math.sign(x - f.x || f.d) * (id === "Push" ? 21 : heavy ? 7 : last ? 3 : 1);
+        o.dx =
+          Math.sign(x - f.x || f.d) * (close ? 31 : id === "Push" ? 21 : heavy ? 7 : last ? 3 : 1);
         if (o.lock) o.dx *= 0.2;
         else if (heavy || last) {
-          o.vy = id === "H" ? 7.5 : heavy ? 6 : 4;
+          o.vy = id === "H" ? (f.combo >= 2 ? 4.3 : 7.5) : heavy ? 6 : 4;
           o.launch = true;
           o.wallBonus = id === "Push";
+          o.close = close;
         }
         if (f.combo >= 9 && !o.lock) {
           o.inv = 26;
@@ -2105,6 +3397,7 @@
         o.guardHP -= id === "Eclipse" ? 50 : heavy ? 18 : 6;
         o.rest = 60;
         if (o.guardHP <= 0) {
+          o.hold = null;
           o.guardHP = 0;
           o.block = 0;
           o.guard = false;
@@ -2119,6 +3412,8 @@
       );
       sound("hit");
       burst(x, y, block ? cyan : heavy ? "#ff8b36" : gold, heavy ? 23 : 9);
+      for (const e of effects.slice(heavy ? -23 : -9))
+        e.vx += (Math.sign(x - f.x) || f.d) * (heavy ? 5 : 3);
       wave(x, y, block ? cyan : gold, heavy ? 9 : 6, "star");
       if (heavy) wave(x, y, accent[f.b]);
       if (id === "Crack" || id === "Shard") wave(x, y, paper, id === "Shard" ? 25 : 11, "cut");
@@ -2128,6 +3423,10 @@
       if (field && field.f !== f) {
         field = null;
         neutral = tune.clash;
+        projectiles = [];
+        f.amp = o.amp = false;
+        f.hold = o.hold = null;
+        for (const a of fighters) if (a.act !== "Domain" && !physical.includes(a.act)) a.act = "";
         stop = 24;
         const center = clamp((o.x + f.x) / 2, 107, 853),
           sign = Math.sign(f.x - o.x) || 1;
@@ -2146,6 +3445,7 @@
 
       if (!f.b) {
         o.lock = 180;
+        o.hold = null;
         o.allowance = 380;
         o.guard = o.wallBonus = o.launch = false;
         o.y = o.vy = o.dx = o.down = o.airVx = o.wake = o.inv = o.block = o.stun = o.wall = 0;
@@ -2168,10 +3468,12 @@
           loop(id === "Blink" ? 5 : 1, (i) =>
             ghosts.push({ x: x + (i * a) / 5, y: f.y, b: f.b, d, t: i * 2, pose: "dash1" }),
           );
+        if (f.chase && id === "Dash") a = Math.sign(o.x - x) * clamp(abs(o.x - x) - 48, 0, 19);
         f.x += a;
         if (id === "Blink") {
           f.x = clamp(f.x, 32, 928);
           f.d = Math.sign(o.x - f.x) || d;
+          if (!f.retreat && (f.x - o.x) * o.d < 0) f.back = 13;
           o.d = -f.d;
           burst(x, 245, cyan, 22);
         }
@@ -2197,6 +3499,7 @@
           t: 0,
           life: id === "Pull" ? 63 : 116,
           ...m,
+          damage: m.damage * f.factor,
         });
         sound("cast");
       }
@@ -2210,9 +3513,10 @@
         if (!z) f.x += d * (id === "H" ? 12 : 6);
         if (dist >= -12 && dist < m.reach + 6 && abs(o.y - f.y) < (id === "Air" ? 87 : 68)) {
           f.hit = true;
-          hurt(f, o, id, m.damage + (multi ? o.hp * tune.percent : 0));
+          hurt(f, o, id, (m.damage + (multi ? o.hp * tune.percent : 0)) * f.factor);
         }
       }
+      if (field?.f === f && z > 4 && f.t % 4 === 0 && !["Crack", "Heal"].includes(id)) f.t++;
       if (++f.t >= m.len) {
         f.act = "";
         f.t = 0;
@@ -2222,6 +3526,7 @@
     const cancels = {
       L1: { L1: 5, H: 2, Push: 2, Shard: 2, Crack: 2 },
       L2: { L1: 5, H: 2, Push: 2, Shard: 2, Crack: 2 },
+      L3: { H: 1 },
       H: {
         Dash: 6,
         Push: 6,
@@ -2237,33 +3542,77 @@
         Molten: 6,
       },
     };
+    function canCancel(f, id) {
+      const from = f.act,
+        z = f.t - params(f.b, from).a;
+      if (f.follow && ["L1", "H", "Dash"].includes(id)) return true;
+      if (from === "Blink" && f.back && id === "L1") return true;
+      if (from === "Pull" && z > 0 && blueActive(f) && ["Dash", "Eclipse", "Domain"].includes(id))
+        return true;
+      if (!f.confirm) return false;
+      if (from === "Air" && techniques.includes(id)) return true;
+      if (
+        techniques.includes(from) &&
+        ["Domain", "Sever", "Eclipse", "Spear", "Crack"].includes(id) &&
+        id !== from
+      )
+        return true;
+      return z >= cancels[from]?.[id];
+    }
     function control(f, o, k) {
+      if (f.hold) charging(f);
       if (f.buf && --f.buf.left <= 0) f.buf = null;
-      if (k.id || k.jump) f.buf = { id: k.id || "Jump", left: 8, dir: k.dir || 0 };
+      if (k.id || k.jump) f.buf = { ...k, id: k.id || "Jump", left: 10, dir: k.dir || 0 };
       const intent = f.buf?.id;
       if (f.down === 1) f.wake = 11;
       if (f.wake) f.wake--;
       if (f.guard) f.rest = 60;
       else if (f.rest) f.rest--;
       else f.guardHP = min(100, f.guardHP + 25 / 60);
-      for (let key of ["ct", "stun", "down", "inv", "delay", "land", "wall", "block"])
+      for (let key of [
+        "follow",
+        "boost",
+        "blue",
+        "cut",
+        "back",
+        "ct",
+        "stun",
+        "down",
+        "inv",
+        "delay",
+        "land",
+        "wall",
+        "block",
+      ])
         if (f[key]) f[key]--;
       if (!f.ct) f.combo = 0;
       if (!f.delay) f.trail = max(f.hp, f.trail - 4.5);
-      if (f.amp && (f.mp = max(0, f.mp - tune.amp)) === 0) f.amp = false;
+      if (f.boost) f.mp = min(100, f.mp + 0.04);
+      if (f.amp && (f.mp = max(0, f.mp - tune.amp * (field?.f === f ? 0.8 : 1))) === 0)
+        f.amp = false;
       if (f.freeze) {
         f.freeze--;
         return;
       }
       if (f.act) {
-        const from = f.act,
-          z = f.t - params(f.b, from).a;
-        if (from === "Heal" && f.t >= 15 && (k.down || k.dir * f.d < 0)) f.act = "";
+        const from = f.act;
+        if (from === "Heal" && !k.down) f.healDownReleased = true;
+        if (from === "Heal" && f.t >= 15 && ((f.healDownReleased && k.down) || k.dir * f.d < 0))
+          f.act = "";
         else if (from === "Dash" && f.t >= 5 && intent && intent !== "Dash") f.act = "";
         else {
-          if (f.confirm && z >= cancels[from]?.[intent]) {
+          if (intent && canCancel(f, intent)) {
             f.dir = f.buf.dir;
-            cast(f, intent === "L1" ? (from === "L1" ? "L2" : "L3") : intent);
+            cast(
+              f,
+              intent === "L1" && ["L1", "L2"].includes(from)
+                ? from === "L1"
+                  ? "L2"
+                  : "L3"
+                : intent,
+              f.buf,
+            );
+            if (f.act !== from && f.act !== "Sever" && f.act !== "Domain") f.t = max(f.t, 1);
             if (f.act === "H" && from !== "H") f.t = params(f.b, "H").a - 10;
           }
           return;
@@ -2284,9 +3633,10 @@
       if (f.land) return;
       if (intent && intent !== "Jump") {
         f.dir = f.buf.dir;
-        if (!f.y || ["L1", "H", "Blink", "Eclipse", "Spear"].includes(intent)) {
+        if (!f.y || aerial.includes(intent)) {
+          const input = f.buf;
           f.buf = null;
-          cast(f, intent);
+          cast(f, intent, input);
         }
       }
       if (f.act) return;
@@ -2297,19 +3647,20 @@
         f.land = 0;
         f.guard = false;
       }
-      f.shield = k.shield && f.mp >= tune.shield;
-      if (f.shield) f.mp -= tune.shield;
+      f.shield = !neutral && k.shield && f.mp >= costOf(f, "Ward");
+      if (f.shield) f.mp -= costOf(f, "Ward");
       f.crouch = k.down && !f.y;
       f.guard = !f.y && !f.shield && (f.crouch || f.dir * f.d < 0);
       if (f.y || f.vy) f.airVx = clamp(f.airVx + 0.25 * f.dir, -3.35, 3.35);
       else if (f.dir && !f.crouch && !f.shield) {
-        f.x += f.dir * (f.guard ? 1.65 : 3.35);
+        f.x += f.dir * (f.guard ? 1.65 : 3.35) * (f.boost ? 1.2 : 1);
         f.run = true;
       }
     }
     function physics(f) {
       f.x += f.dx + f.airVx;
       f.dx *= f.wallBonus ? 0.95 : 0.85;
+      if (f.launch && abs(f.dx) > 3 && sim % 3 === 0) afterimage(f);
       if (f.y || f.vy) {
         f.y += f.vy;
         f.vy -= 0.47;
@@ -2325,8 +3676,15 @@
         }
       }
       if (f.x < 32 || f.x > 928) {
-        if (f.launch && abs(f.dx) > 1) {
-          if (f.wallBonus) f.hp = max(0, f.hp - tune.wall);
+        const attacker = fighters[1 - f.i];
+        if (f.launch && abs(f.dx) > 1 && !attacker.bounced) {
+          attacker.bounced = true;
+          attacker.follow = 14;
+          if (f.wallBonus) {
+            const bonus = min(f.hp, tune.wall + (f.close ? 35 : 0));
+            f.hp -= bonus;
+            attacker.total += bonus;
+          }
           f.dx *= -0.43;
           f.vy = 4;
           f.wall = 7;
@@ -2372,8 +3730,10 @@
           } else {
             q.x += q.speed * d;
             dist = abs(q.x - o.x);
-            if (id === "Spear" && q.t % 2 === 0) burst(q.x - d * 23, q.y, "#ff981b", 3, "spark", 11);
-            if (id === "Eclipse" && q.t % 2 === 0) burst(q.x - d * 11, q.y, "#cc87ff", 4, "spark", 15);
+            if (id === "Spear" && q.t % 2 === 0)
+              burst(q.x - d * 23, q.y, "#ff981b", 3, "spark", 11);
+            if (id === "Eclipse" && q.t % 2 === 0)
+              burst(q.x - d * 11, q.y, "#cc87ff", 4, "spark", 15);
             if (
               !q.hit &&
               dist < q.reach + 10 &&
@@ -2429,10 +3789,13 @@
     // Advance the match exactly one 60 Hz tick. No rendering inside this step.
     function tick() {
       if (overlay) {
+        if (ptr.size || fighters.some((f) => f.hold)) resetInput();
         pressed = {};
         return;
       }
+      if (preview === Infinity) return;
       clock++;
+      if (line && --line.left <= 0) line = null;
       if (state !== "fight") return;
       if (preview) {
         if (!--preview) newRound();
@@ -2440,7 +3803,10 @@
       }
       if (intro) {
         if (intro > 6) pressed = {};
-        intro--;
+        if (--intro === 0) {
+          const now = performance.now();
+          for (const f of fighters) if (f.hold) f.hold.start = now;
+        }
         return;
       }
       if (shake) shake--;
@@ -2456,6 +3822,7 @@
       effects = effects.filter((e) => e.t < e.life);
       ghosts = ghosts.filter((e) => ++e.t < 18);
       if (finish) {
+        if (finish === 48 && winner >= 0) say(fighters[winner], "win");
         if (++finish > 24)
           for (let f of fighters) {
             if (f.i !== winner && winner !== -1) {
@@ -2506,7 +3873,8 @@
         let { f, left } = field,
           o = fighters[1 - f.i];
         if (f.b && left % 24 === 0 && o.act !== "Domain") {
-          o.hp = max(0, o.hp - 22);
+          o.hold = null;
+          o.hp = max(0, o.hp - 24);
           o.delay = 24;
           o.white = clock;
           o.stun = max(o.stun, 8);
@@ -2524,7 +3892,7 @@
       pending = null;
       const traded = new Set();
       for (const hit of hits) if (resolveHit(...hit)) traded.add(hit[0]);
-      if (traded.size === 2) stop = 8;
+      if (traded.size === 2) stop = max(stop, 8);
       if (field && field.age >= 30) {
         const victim = fighters[1 - field.f.i];
         if (victim.lock) victim.lock--;
@@ -2549,6 +3917,7 @@
       }
       if (!a.hp || !b.hp || !time) {
         finish = 1;
+        resetInput();
         winner = a.hp === b.hp ? -1 : a.hp > b.hp ? 0 : 1;
         if (winner >= 0) {
           wins[winner]++;
@@ -2695,10 +4064,36 @@
         r = 1 - f;
       G.save();
       G.globalAlpha = min(1, r * 2);
+      if (type === "black")
+        loop(11, (i) => {
+          const a = i * 2.4,
+            points = [x, y];
+          for (let j = 1; j <= 7; j++) {
+            const l = j * 16 * r,
+              w = sin(i * 17 + j * 9) * 13;
+            points.push(x + l * cos(a) - w * sin(a), y + l * sin(a) + w * cos(a));
+          }
+          path("#ff1435", points, 7 * r);
+          path("#090314", points, 4 * r);
+        });
       if (type === "spark" || type === "dust")
-        path(c, [x, y, x - e.vx * 2 * r - 2, y - e.vy * 2 * r, x - e.vx * 2 * r, y - e.vy * 2 * r - 2]);
+        path(c, [
+          x,
+          y,
+          x - e.vx * 2 * r - 2,
+          y - e.vy * 2 * r,
+          x - e.vx * 2 * r,
+          y - e.vy * 2 * r - 2,
+        ]);
       if (type === "ring" || type === "barrier")
-        oval(c, x, y, 10 + f * (type === "ring" ? 65 : 440), 10 + f * (type === "ring" ? 65 : 440), 2);
+        oval(
+          c,
+          x,
+          y,
+          10 + f * (type === "ring" ? 65 : 440),
+          10 + f * (type === "ring" ? 65 : 440),
+          2,
+        );
       if (type === "star") {
         glow(c, x, y, 45 * r);
         loop(9, (i) => {
@@ -3178,7 +4573,15 @@
           path(wins[i] > j ? gold : "#606883", [X, 37, X + 5, 42, X, 47, X - 5, 42]);
           if (wins[i] <= j) rect(ink, X - 2, 40, 4, 4);
         });
-        if (f.ct && f.combo > 1) label(f.combo + "  连击", i ? 548 : 92, 84, 19, gold);
+        if (!coarse && f.ct && f.combo > 1) label(f.combo + " 连击", h + 155 * d, 55, 10, gold);
+        if (f.boost || f.cut || f.back || f.flame || blueActive(f))
+          label(
+            f.boost ? "120%" : f.back ? "背袭" : f.cut ? "捌 ↑" : f.flame ? "火矢 ↑" : "合成 茈",
+            h + 91 * d,
+            55,
+            10,
+            gold,
+          );
         if (f.amp || f.shield || f.lock || f.act === "Heal") {
           let s = f.amp ? "领域展延" : f.lock ? "信息过载" : f.shield ? "不可侵" : "反转术式";
           label(s, h + 30 * d, 55, 10, c);
@@ -3203,7 +4606,16 @@
         let t = intro ? 90 - intro : finish - 24;
         if (intro) {
           let offset = max(0, 14 - t) * 48 + max(0, t - 75) * 48;
-          path("#060c1bd9", [0 - offset, 120, 675 - offset, 111, 640 - offset, 193, -35 - offset, 204]);
+          path("#060c1bd9", [
+            0 - offset,
+            120,
+            675 - offset,
+            111,
+            640 - offset,
+            193,
+            -35 - offset,
+            204,
+          ]);
           if (t >= 14 && t < 80) {
             banner(t < 58 ? "ROUND  " + roundNo : "开 战", t < 58 ? 42 : 50);
             rect(gold, 230, 194, 180, 1);
@@ -3260,13 +4672,19 @@
           });
         }
         label(
-          "前后以面朝方向为准    ·    术键上滑放招，亦可空中发动    ·    领域消耗 75，空间斩消耗 100",
+          "前后以面朝方向为准    ·    术上滑或长按 0.45 / 0.9 秒    ·    重击命中 ±2 帧按轻触发黑闪",
           320,
           299,
           9,
           gold,
         );
-        label("P / Esc 暂停    ·    H 操作表    ·    双方展开领域时必中中和 3 秒", 320, 319, 9, muted);
+        label(
+          "P / Esc 暂停    ·    H 操作表    ·    双方展开领域时必中中和 3 秒",
+          320,
+          319,
+          9,
+          muted,
+        );
       } else {
         panel(211, 50, 218, 260, "#0b1222", gold);
         if (!coarse) label("暂 停", 320, 74, 18, gold);
@@ -3378,6 +4796,7 @@
       else battle();
       if (overlay) modal();
       document.body.classList.toggle("play", !overlay && state === "fight");
+      paintUI(performance.now());
     }
     let prev = performance.now(),
       acc = 0;
@@ -3391,7 +4810,7 @@
       draw();
       requestAnimationFrame(frame);
     }
-    if (demo === "fight" || demo === "skill") start();
+    if (["fight", "skill", "touch", "combo", "purple", "sever", "domain"].includes(demo)) start();
     draw();
     requestAnimationFrame(frame);
     requestAnimationFrame(warm);
