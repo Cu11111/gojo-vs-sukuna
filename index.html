@@ -1812,10 +1812,13 @@
           el.className = "on";
           press(keysets[0][i]);
         };
-        el.onlostpointercapture = () => {
+        const releaseBtn = () => {
           held[keysets[0][i]] = false;
           el.className = "";
         };
+        el.onpointerup = releaseBtn;
+        el.onpointercancel = releaseBtn;
+        el.onlostpointercapture = releaseBtn;
       }
       if (group[1] === 2) {
         let pointerId = null;
@@ -1844,12 +1847,20 @@
         s.onpointermove = (e) => {
           if (e.pointerId === pointerId) steer(e);
         };
-        s.onlostpointercapture = (e) => {
+        const releaseSteer = (e) => {
           if (e.pointerId !== pointerId) return;
           pointerId = null;
           for (let i = 0; i < 4; i++) held[keysets[0][i]] = false;
           for (const el of s.children) el.className = "";
         };
+        s.onpointerup = releaseSteer;
+        s.onpointercancel = releaseSteer;
+        s.onlostpointercapture = releaseSteer;
+        window.addEventListener("blur", () => {
+          pointerId = null;
+          for (let i = 0; i < 4; i++) held[keysets[0][i]] = false;
+          for (const el of s.children) el.className = "";
+        });
       }
     }
     // Keyboard, touch and AI all produce the same intent per simulation step.
